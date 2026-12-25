@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>塞尔达存档编辑器 · 功能对比报告（原版 vs 本轮修改）</title>
+<style>
+  :root{
+    --bg:#0f1512; --panel:#16201b; --panel2:#1b2620; --line:#2b3a31;
+    --text:#e8efe9; --mute:#9fb3a7; --accent:#c8ac5a; --green:#2ba46b; --blue:#53b7e8; --red:#e2695c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:40px 24px 80px;
+    font:15px/1.75 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1c2b23 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #241f16 0%, transparent 55%),
+      var(--bg);
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header.hero{
+    border:1px solid var(--line); border-radius:14px; padding:28px 30px;
+    background:linear-gradient(160deg,rgba(200,172,90,.10),rgba(43,164,107,.06) 45%,transparent);
+  }
+  h1{margin:0 0 6px;font-size:26px;letter-spacing:.5px}
+  .sub{color:var(--mute);font-size:13.5px}
+  .badges{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mute);background:rgba(0,0,0,.25)}
+  .badge b{color:var(--accent);font-weight:600}
+
+  h2{margin:44px 0 12px;font-size:19px;display:flex;align-items:center;gap:10px}
+  h2:before{content:"";width:6px;height:18px;border-radius:2px;background:var(--accent)}
+  h3{margin:26px 0 10px;font-size:16px;color:#cfe0d6}
+  p{margin:8px 0}
+  .mute{color:var(--mute)}
+  .note{border-left:3px solid var(--accent);background:rgba(200,172,90,.07);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13.5px;color:#e3dcc4}
+
+  table{width:100%;border-collapse:collapse;margin:12px 0 8px;font-size:13.5px;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  thead th{background:var(--panel2);text-align:left;padding:11px 14px;font-weight:600;color:#dfe9e2;border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even){background:rgba(255,255,255,.015)}
+  td.k{white-space:nowrap;color:#f2e6c4;font-weight:600;width:150px}
+  td.old{color:#c8b7b2}
+  td.new{color:#dff2e5}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-right:6px;vertical-align:1px}
+  .t-new{background:rgba(43,164,107,.18);color:#7fd8ab;border:1px solid rgba(43,164,107,.35)}
+  .t-chg{background:rgba(83,183,232,.15);color:#8fd3f2;border:1px solid rgba(83,183,232,.35)}
+  .t-del{background:rgba(226,105,92,.15);color:#f0a29a;border:1px solid rgba(226,105,92,.35)}
+  .t-fix{background:rgba(200,172,90,.16);color:#e8d391;border:1px solid rgba(200,172,90,.35)}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel)}
+  .card .n{font-size:24px;font-weight:700;color:var(--accent)}
+  .card .l{font-size:12.5px;color:var(--mute);margin-top:2px}
+
+  ol.limits{margin:10px 0;padding-left:22px;color:#dbe6df;font-size:13.5px}
+  ol.limits li{margin:6px 0}
+  footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mute)}
+  code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>塞尔达存档编辑器 · 功能对比报告</h1>
+  <div class="sub">
+    对比对象：<b>原版</b>（上游 marcrobledo/savegame-editors 的 zelda-botw / zelda-totk 原样） ⇄ <b>本轮修改版</b>（
+    <code>savegame-editors-master</code> 与 <code>savegame-editors-1.4</code> 两份已同步）
+  </div>
+  <div class="badges">
+    <span class="badge">旷野之息 <b>?v=2026122558</b></span>
+    <span class="badge">王国之泪 <b>equipment v12 / totk.js v18 / batch v23</b></span>
+    <span class="badge">语言：<b>中文（简体）+ 英文</b></span>
+    <span class="badge">验收：<b>node --check + Selenium 实测 + 镜像 diff</b></span>
+  </div>
+</header>
+
+<h2>一、总体结论</h2>
+<div class="cards">
+  <div class="card"><div class="n">2</div><div class="l">项目（旷野之息 / 王国之泪）保持一致交互与排版</div></div>
+  <div class="card"><div class="n">17</div><div class="l">旷野之息新增 / 修改功能点</div></div>
+  <div class="card"><div class="n">14</div><div class="l">王国之泪新增 / 修改功能点</div></div>
+  <div class="card"><div class="n">1</div><div class="l">明确未实现需求（旷野之息「袋子大小」）</div></div>
+</div>
+<p class="mute">原版是纯手动编辑：只提供物品选择、数值输入与少量一键工具，界面为英文；本轮的改动集中在「中文界面」「数值语义明确化」「批量操作」「完成度/履历可视化」「本地 file:// 可用性」五个方向。</p>
+
+<h2>二、旷野之息（zelda-botw）</h2>
+<table>
+  <thead><tr><th>模块</th><th>原版</th><th>本轮修改版</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="k">界面语言</td>
+      <td class="old">界面全英文，物品名/属性为英文数据源</td>
+      <td class="new"><span class="tag t-new">新增</span>全界面中文；启动页、按钮、表头、弹窗、Toast 全部中文化；提供中文（简体）/英文切换，物品名、附加属性、染色名随语言切换数据源</td>
+    </tr>
+    <tr>
+      <td class="k">耐久度按钮</td>
+      <td class="old">无耐久工具，只能逐个改数字</td>
+      <td class="new"><span class="tag t-new">新增</span>批量三按钮：<b>修复耐久度</b> / <b>恢复默认耐久度</b> / <b>最大化耐久度</b>；新增装备自动填官方默认耐久，修改装备后耐久同步为新物品默认值</td>
+    </tr>
+    <tr>
+      <td class="k">修复语义</td>
+      <td class="old">—</td>
+      <td class="new"><span class="tag t-fix">定稿</span>「修复」只改耐久输入框：目标 = min(默认耐久 + 页面数值, 上限)，且不降低当前值；手动改过的数值框不参与计算</td>
+    </tr>
+    <tr>
+      <td class="k">数值上限</td>
+      <td class="old">按界面默认范围</td>
+      <td class="new">耐久上限统一 <b>6553500</b>，附加数值上限 <b>4294967295</b>，并在行下方给出「数值说明 / 耐久度说明」</td>
+    </tr>
+    <tr>
+      <td class="k">全选与批量</td>
+      <td class="old">无全选，删除按钮位于按钮组中间</td>
+      <td class="new"><span class="tag t-new">新增</span>每个列表「增加物品」前有<b>全选</b>按钮（空列表隐藏，全选后变「取消全选」）；「删除所选」移到最后并显示选中数、红色三态；升级/修复后保留勾选状态</td>
+    </tr>
+    <tr>
+      <td class="k">升级全部（防具）</td>
+      <td class="old">只能逐件手动改等级</td>
+      <td class="new"><span class="tag t-new">新增</span>一键把所选防具升到最高等级；已满级的防具不计入，重复点击提示修改 <b>0</b> 件</td>
+    </tr>
+    <tr>
+      <td class="k">英雄技能</td>
+      <td class="old">可从列表重复添加原版与加强版</td>
+      <td class="new"><span class="tag t-chg">改进</span>唯一性检测：已有则不再添加；升级按钮移到对应技能行内，与底部按钮同尺寸，点击后变「降级」可切回；添加/修改物品时也在选择框后显示</td>
+    </tr>
+    <tr>
+      <td class="k">重要物品唯一性</td>
+      <td class="old">可重复添加，重复项会造成存档异常</td>
+      <td class="new"><span class="tag t-new">新增</span>已存在的唯一物品<b>静默跳过</b>（不弹窗），自动继续添加后面可添加的物品；可叠加物品（克洛格果实、神庙通行证、小钥匙）仍可重复；整类都存在时提示「重要物品均已存在，未添加新物品」</td>
+    </tr>
+    <tr>
+      <td class="k">物品行功能菜单</td>
+      <td class="old">「复制」+「删除」</td>
+      <td class="new"><span class="tag t-del">移除</span>删除「复制」，仅保留「删除」（含装备行的修复耐久度 / 无限耐久度）</td>
+    </tr>
+    <tr>
+      <td class="k">首页完成度</td>
+      <td class="old">无（只有零散的统计字段）</td>
+      <td class="new"><span class="tag t-new">新增</span>克洛格果实 / 已击败西诺克斯 / 岩石巨人 / 莫尔德拉吉克 / 海拉鲁图鉴 / 已探索地点 / 地图标记，带进度条与「全部获得 / 全部击败 / 全部探索 / 在地图上标记」按钮</td>
+    </tr>
+    <tr>
+      <td class="k">首页履历</td>
+      <td class="old">无</td>
+      <td class="new"><span class="tag t-new">新增</span>移植王国之泪的履历区块：综合难度评分、已击败怪物总数、已解锁图鉴照片、已探索地点</td>
+    </tr>
+    <tr>
+      <td class="k">完成度「清除」</td>
+      <td class="old">无（只能加、不能减）</td>
+      <td class="new"><span class="tag t-new">新增</span>完成度每一行都有「清除」：把计数器与标记写回初始状态并保存到存档（克洛格果实、三类讨伐记录、已探索地点、海拉鲁图鉴）；清除前弹确认框，完成后提示清除数量</td>
+    </tr>
+    <tr>
+      <td class="k">海拉鲁图鉴</td>
+      <td class="old">只有「恢复官方照片」（把已有照片转官方图，未登记条目不动）</td>
+      <td class="new"><span class="tag t-new">新增</span><b>一键解锁</b>（未登记条目写入官方照片，不覆盖已拍照片）+ <b>清除</b>；统计口径修正为「已解锁 = 值不为 0（含官方照片）」、分母用存档中实际存在的条目（385），不再出现完整的图鉴显示 0/394</td>
+    </tr>
+    <tr>
+      <td class="k">地图标记排版</td>
+      <td class="old">计数、数值框、清除按钮挤在窄列，会换行</td>
+      <td class="new"><span class="tag t-fix">对齐</span>完成度各行统一列宽，「计数 + 数值框 + 清除」单行显示，与上方各行左对齐</td>
+    </tr>
+    <tr>
+      <td class="k">大师编辑器（本地）</td>
+      <td class="old">用 fetch 读取同目录 <code>zelda-botw.hashes.csv</code>；以 <code>file://</code> 打开时被浏览器拦截，一直停在「加载中」并弹出「无法下载哈希文件」</td>
+      <td class="new"><span class="tag t-fix">修复</span>fetch 失败自动改用 <code>&lt;script&gt;</code> 加载打包好的哈希数据（<code>zelda-botw.hashes.js</code>，2.08 MB），本地双击即可打开；并新增折叠式「使用说明」</td>
+    </tr>
+    <tr>
+      <td class="k">袋子大小</td>
+      <td class="old">无</td>
+      <td class="new"><span class="tag t-del">未实现</span>该字段不在 <code>game_data.sav</code>（位于 GameData/progress），未做偏移定位以免损坏存档</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>三、王国之泪（zelda-totk）</h2>
+<table>
+  <thead><tr><th>模块</th><th>原版</th><th>本轮修改版</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="k">启动页</td>
+      <td class="old">英文启动页，语言行与拖放区未本地化</td>
+      <td class="new"><span class="tag t-chg">改进</span>对齐旷野之息样式的中文启动页：标题、作者 / GitHub / 赞助按钮、语言行（中文简体 / 繁体）、拖放区、示例存档按钮，切换语言即时生效</td>
+    </tr>
+    <tr>
+      <td class="k">重要物品数量上限</td>
+      <td class="old">统一 999 或可无限提高，与游戏实际不符</td>
+      <td class="new"><span class="tag t-chg">改进</span>按游戏实际上限：平板 / 滑翔帆 / 电池等唯一物品固定 <b>1</b> 且不可编辑；贤者遗志 <b>20</b>、祝福之光 <b>152</b>、魔犹伊 <b>147</b>、克洛格果实 <b>1000</b>、传送标记 <b>3</b>、残旧地图 <b>31</b>、设计图石板 <b>12</b>、依盖队设计图 <b>34</b>、矿石 / 结晶 / 魄 <b>999999</b></td>
+    </tr>
+    <tr>
+      <td class="k">驿站点数卡</td>
+      <td class="old">上限 1 张，无法按实际点数编辑</td>
+      <td class="new"><span class="tag t-fix">修复</span>改为可编辑驿站点数（上限 999999），与首页显示双向联动</td>
+    </tr>
+    <tr>
+      <td class="k">耐久度手动修改</td>
+      <td class="old">耐久度输入框上限 = 默认耐久 + 特性加成，超过即被裁剪</td>
+      <td class="new"><span class="tag t-new">新增</span>耐久度可手动填写 <b>1–6553500</b>，不再受特性加成上限限制</td>
+    </tr>
+    <tr>
+      <td class="k">修复耐久度</td>
+      <td class="old">恢复到「默认耐久 + 特性数值」的上限，会顺带改动余料</td>
+      <td class="new"><span class="tag t-chg">改进</span>耐久度低于物品默认值才补到默认值；高于默认值保持不变；同时把余料两个数值提升到余料默认最大值（已更大的值不被压低）；不再触碰特性 / 数值框</td>
+    </tr>
+    <tr>
+      <td class="k">最大化耐久度</td>
+      <td class="old">只把耐久度拉满，余料不动</td>
+      <td class="new"><span class="tag t-chg">改进</span>耐久度与数值都设为 <b>6553500</b>（数值 = 上限 − 默认耐久）；<b>有余料时余料两个数值也拉满 6553500</b>；已成最大值时重复点击计 0</td>
+    </tr>
+    <tr>
+      <td class="k">恢复默认耐久度</td>
+      <td class="old">无此按钮</td>
+      <td class="new"><span class="tag t-new">新增</span>无论当前状态如何，耐久度回官方默认、特性回「无奖励」、数值回 0；<b>有余料时余料两个数值 = 余料默认最大值</b>，无余料时 0 / −1</td>
+    </tr>
+    <tr>
+      <td class="k">余料耐久</td>
+      <td class="old">两个输入框禁用；上限取 <code>FUSE_DURABILITY</code> 表（多数 25，少数 3/5/10）</td>
+      <td class="new"><span class="tag t-new">新增</span>两个输入框可编辑，上限放宽到 <b>6553500</b>；手动选择或更换余料材料时，两个值自动填为该余料的默认最大值；清空余料回到 0 / −1</td>
+    </tr>
+    <tr>
+      <td class="k">装备行说明</td>
+      <td class="old">无，字段含义需靠猜</td>
+      <td class="new"><span class="tag t-new">新增</span>每件装备下方生成说明：「字段（含义）：可修改范围」或「下拉选择」，例如 耐久度 1–6553500、当前余料耐久 0–6553500、最大余料耐久 −1–6553500；切换语言时重建</td>
+    </tr>
+    <tr>
+      <td class="k">表头与列</td>
+      <td class="old">武器 / 弓箭 / 盾牌表头为英文，两个输入框禁用</td>
+      <td class="new"><span class="tag t-chg">改进</span>表头中文化（耐久度 / 特性 / 特性值 / 余料建造 / 当前余料耐久 / 最大余料耐久），禁用字段改为可编辑</td>
+    </tr>
+    <tr>
+      <td class="k">全选与批量按钮</td>
+      <td class="old">部分列表无全选；空列表仍显示批量按钮；删除按钮不在最后</td>
+      <td class="new"><span class="tag t-new">新增</span>所有列表统一「全选」（空列表隐藏，全选后变取消全选）；批量按钮三态（无列表隐藏 / 未勾选禁用 / 勾选启用）；删除按钮放最后并显示计数</td>
+    </tr>
+    <tr>
+      <td class="k">防具升级</td>
+      <td class="old">逐级升级</td>
+      <td class="new"><span class="tag t-fix">对齐</span>「升级全部」一键升到最高等级，与旷野之息一致，重复点击计 0</td>
+    </tr>
+    <tr>
+      <td class="k">大师编辑器（本地）</td>
+      <td class="old">fetch 读取 <code>zelda-totk.hashes.csv</code>，<code>file://</code> 下被拦截，提示「can't download master editor hashes file」</td>
+      <td class="new"><span class="tag t-fix">修复</span>同样的 <code>&lt;script&gt;</code> 兜底（<code>zelda-totk.hashes.js</code>，1.63 MB），本地可正常列出 732 行变量；新增折叠式「使用说明」，并保留原 wiki「帮助」链接</td>
+    </tr>
+    <tr>
+      <td class="k">提示文案</td>
+      <td class="old">混合英文 / 未翻译的弹窗与 Toast</td>
+      <td class="new"><span class="tag t-chg">改进</span>删除确认、批量操作提示、余料字段名、说明文字全部中文化，并补齐中英词条</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>四、两个项目共同的一致性改动</h2>
+<table>
+  <thead><tr><th>项目</th><th>原版</th><th>本轮修改版</th></tr></thead>
+  <tbody>
+    <tr><td class="k">交互骨架</td><td class="old">两个项目布局与按钮逻辑不一致</td><td class="new">启动页、选项卡、底部按钮顺序（全选 → 增加 → 各批量操作 → 删除）、提示语言统一</td></tr>
+    <tr><td class="k">空列表处理</td><td class="old">空列表仍显示全选与批量按钮</td><td class="new">只有「增加物品」可见，其余批量按钮隐藏</td></tr>
+    <tr><td class="k">修改计数</td><td class="old">无修改数量反馈</td><td class="new">批量操作后右下角 Toast 显示实际修改数量，重复操作显示 0</td></tr>
+    <tr><td class="k">本地可用性</td><td class="old">大师编辑器依赖同源 fetch</td><td class="new">fetch 失败即回退到脚本加载，双击 <code>index.html</code> 也能用；无需搭本地服务器</td></tr>
+    <tr><td class="k">交付与校验</td><td class="old">—</td><td class="new">每次改动：<code>node --check</code> → Selenium + Firefox 无头实测（<code>file://</code> 加载真实存档）→ <code>rsync</code> 到 <code>savegame-editors-1.4</code> 并 <code>diff -r</code> 校验 → 递增资源 <code>?v= / ?version=</code> 版本号</td></tr>
+  </tbody>
+</table>
+
+<h2>五、验证方式与覆盖</h2>
+<ul class="limits">
+  <li><b>语法</b>：所有改动的 JS / locale 文件通过 <code>node --check</code>。</li>
+  <li><b>旷野之息</b>：Selenium + Firefox 无头，<code>file://</code> 加载真实存档 <code>game_data.sav</code>，覆盖耐久三按钮、英雄技能升级/降级、重要物品唯一性、全选与批量删除、完成度清除、图鉴一键解锁/清除、排版像素级比对（同行元素纵坐标差 ≤7px）。</li>
+  <li><b>王国之泪</b>：启动页示例存档，覆盖启动页中文化、重要物品上限、驿站点数联动、耐久三按钮、余料上限与自动填充、装备行说明、批量三态、大师编辑器兜底（人为让 fetch 抛错模拟 Chrome 的 <code>file://</code> 限制，两种浏览器路径均验证）。</li>
+  <li><b>存档关联</b>：清除/解锁类操作后检查内存存档缓冲（标记位、计数器）与 <code>_flushToBuffer()</code> 写入结果，确保保存文件后游戏内生效。</li>
+</ul>
+
+<h2>六、已知限制与待确认</h2>
+<ol class="limits">
+  <li><b>旷野之息「袋子大小」未实现</b>：该字段不在 <code>game_data.sav</code>，需定位 GameData/progress 中的偏移，未做以免写坏存档。</li>
+  <li><b>克洛格果实「清除」</b>只重置完成度计数与克洛格标记，背包中已获得的果实数量保持不变（避免误删道具）。</li>
+  <li><b>余料默认最大值</b>取自 <code>FUSE_DURABILITY</code> 表（多数 25，少数 3/5/10，表内缺失按 25）。</li>
+  <li><b>王国之泪部分可计数重要物品</b>（残旧地图 31、设计图石板 12、依盖队设计图 34）按整理值设定，若与游戏实际不符可再调整。</li>
+  <li><b>大师编辑器</b>的哈希数据仍以 CSV 为源，额外生成的 <code>.js</code> 数据文件与原 CSV 内容完全一致（约 3.7 MB 增量），仅在首次打开大师编辑器时加载。</li>
+</ol>
+
+<footer>
+  报告生成于 2026-12-25 · 覆盖范围：旷野之息 <code>zelda-botw</code>、王国之泪 <code>zelda-totk</code> 及镜像目录 <code>savegame-editors-1.4</code><br/>
+  原版指上游 <code>savegame-editors-master</code> 未修改状态；「本轮修改版」为当前两份目录的实际代码。
+</footer>
+
+</div>
+</body>
+</html>

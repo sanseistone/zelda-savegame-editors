@@ -1,0 +1,114 @@
+/*
+	The legend of Zelda: Tears of the Kingdom Savegame Editor i18n v20230605
+
+	by Marc Robledo 2023
+	translated item names compiled by tingod
+*/
+
+var Locale=(function(ui){
+	const VALID_LOCALES=['en','fr','fr_alt','de','it','es','es_alt','nl','ru','ja','ko','zh','zh_alt'];
+	var _currentLocale=null;
+	var _currentLocaleAlt=null;
+	var _cachedLocales={};
+
+	var _troubleshootingLinkUrl=null;
+	/* 启动界面（标题、提示、语言选择、拖放区）的静态文案 */
+	var _applyStartup=function(){
+		var h1=document.querySelector('#header-top h1');
+		if(h1)
+			h1.innerHTML=Locale._('Savegame Editor for The legend of Zelda: TOTK');
+
+		var label=document.querySelector('#container-language label[for="select-language"]');
+		if(label)
+			label.innerHTML=Locale._('Select your language');
+
+		var alert=document.getElementById('alert-troubleshooting');
+		if(alert){
+			if(!_troubleshootingLinkUrl){
+				var link=alert.querySelector('a');
+				_troubleshootingLinkUrl=link? link.href : 'https://github.com/marcrobledo/savegame-editors/wiki/TOTK-known-issues-&-FAQ';
+			}
+			alert.innerHTML='<p><strong>'+Locale._('Troubleshooting')+'</strong>: '+Locale._('Please read the')+' <a href="'+_troubleshootingLinkUrl+'" target="_blank">'+Locale._('list of known issues')+'</a>'+Locale._(' if you are having problems when loading/saving your edited savegame.')+'</p>'
+				+'<p class="alert-danger"><strong>'+Locale._('Always remember to make backups of your savegames before editing. Use this savegame editor at your own risk. By using it, you are responsible of any data lost.')+'</strong></p>';
+		}
+
+		var dragMessage=document.getElementById('dragzone-message');
+		if(dragMessage && typeof getSavegameAllNames==='function')
+			dragMessage.innerHTML='<button class="close" onclick="document.getElementById(\'file-load\').click()"><i class="icon disk"></i> '+Locale._('Browse')+' '+getSavegameAllNames().replace(/ or /g, ' '+Locale._('or')+' ')+'</button> '+Locale._('or drop it here');
+
+		var demoMessage=document.getElementById('demo');
+		if(demoMessage)
+			demoMessage.innerHTML=Locale._('Do you want to try it out?')+' <u>'+Locale._('Try an example savegame')+'</u>';
+	};
+
+	var _setSelectLanguageStatus=function(status){
+		if(document.getElementById('select-language'))
+			document.getElementById('select-language').disabled=!status;	
+	};
+	var _setLocale=function(langCode){
+		_currentLocale=_cachedLocales[langCode];
+		if(/_alt$/.test(langCode)){
+			_currentLocaleAlt=_cachedLocales[langCode.replace('_alt','')];
+		}else{
+			_currentLocaleAlt=null;
+		}
+
+		document.querySelectorAll('*[data-translate-title]')
+			.forEach(function(elem){
+				elem.setAttribute('title','');
+				elem.setAttribute('data-tooltip', Locale._(elem.getAttribute('data-translate-title')));
+			});
+		
+		document.querySelectorAll('*[data-translate]')
+			.forEach(function(elem){
+				elem.innerHTML=Locale._(elem.getAttribute('data-translate'));
+			});
+
+		_applyStartup();
+	}
+
+	/* 公共库在页面 load 时才生成拖放区与示例存档按钮，载入完成后再应用一次启动页文案 */
+	window.addEventListener('load', _applyStartup, false);
+
+	return{
+		_:function(str){
+			if(_currentLocale && _currentLocale[str])
+				return _currentLocale[str];
+			else if(_currentLocaleAlt && _currentLocaleAlt[str])
+				return _currentLocaleAlt[str];
+			return str;
+		},
+		set:function(langCode){
+			if(_cachedLocales[langCode]){
+				_setLocale(langCode);
+			}else if(VALID_LOCALES.indexOf(langCode)!==-1){
+				var langCodeAll=langCode.replace('_alt','');
+
+				ui.toast('Loading '+langCodeAll.toUpperCase()+' translation...', 'locale');
+				_setSelectLanguageStatus(false);
+
+				var script=document.createElement('script');
+				script.type='text/javascript';
+				script.onload=function(){
+					ui.toast(false, 'locale');
+					_setSelectLanguageStatus(true);
+					_setLocale(langCode);
+				}
+				script.onerror=function(){
+					ui.toast('Unexpected error: can\'t download locale file', 'locale');
+					_setSelectLanguageStatus(true);
+				}
+				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122535';
+				document.head.appendChild(script);
+			}
+		},
+		add:function(langCode, strings){
+			_cachedLocales[langCode]=strings;
+		}
+	}
+}(UI));
+
+
+function _(str){
+	return Locale._(str);
+}

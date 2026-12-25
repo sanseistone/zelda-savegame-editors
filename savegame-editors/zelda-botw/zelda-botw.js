@@ -1,0 +1,2314 @@
+/*
+	The legend of Zelda: Breath of the wild v20260821
+	by Marc Robledo 2017-2026
+*/
+var currentEditingItem=0;
+
+/* 重要物品中可叠加、可修改数量的物品（其余如希卡之石、神兽之力、马具等为唯一物品） */
+var BOTW_STACKABLE_KEY_ITEMS=['Obj_KorokNuts', 'Obj_DungeonClearSeal', 'KeySmall'];
+
+/* 英雄技能：原版与加强版互为一组，整组只能存在一项 */
+var BOTW_CHAMPION_SKILLS=[
+	{normal:'Obj_HeroSoul_Zora', plus:'Obj_DLC_HeroSoul_Zora'},
+	{normal:'Obj_HeroSoul_Gerudo', plus:'Obj_DLC_HeroSoul_Gerudo'},
+	{normal:'Obj_HeroSoul_Goron', plus:'Obj_DLC_HeroSoul_Goron'},
+	{normal:'Obj_HeroSoul_Rito', plus:'Obj_DLC_HeroSoul_Rito'}
+];
+
+SavegameEditor={
+	Name:'The legend of Zelda: Breath of the wild',
+	Filename:'game_data.sav',
+	Version:20250718,
+
+	/* Constants */
+	Constants:{
+		MAX_ITEMS:420,
+		STRING_SIZE:0x20,
+		STRING64_SIZE:0x80,
+
+		//missing versions: 1.1.1, 1.1.2 and 1.4.1
+		VERSION:				['v1.0', 'v1.1', 'v1.2', 'v1.3', 'v1.3.1', 'Kiosk', 'v1.3.3','v1.3.4', 'v1.4',  'v1.5',  'v1.5*',  'v1.6',  'v1.6*', 'v1.6**','v1.6***','v1.8/v1.9'],
+		FILESIZE:				[896976, 897160, 897112, 907824, 907824,  916576,  1020648, 1020648,   1027208, 1027208, 1027248, 1027216, 1027216, 1027216, 1027216, 1027248],
+		HEADER:					[0x24e2, 0x24ee, 0x2588, 0x29c0, 0x2a46,  0x2f8e,  0x3ef8,  0x3ef9,    0x471a,  0x471b, 0x471b ,  0x471e, 0x0f423d, 0x0f423e,0x0f423f, 0x4730],
+
+		ICON_TYPES:{SWORD: 27, BOW:28, SHIELD:29, POT:30, STAR:31, CHEST:32,SKULL:33,LEAF:34,TOWER:35}
+	},
+
+	/* Hashes */
+	Hashes:[
+		0x0bee9e46, 'MAP',
+		0x0cbf052a, 'FLAGS_BOW',
+		0x1e3fd294, 'FLAGSV_BOW',
+		0x23149bf8, 'RUPEES',
+		0x2906f327, 'MAX_HEARTS',
+		0x333aa6e5, 'HORSE_SADDLES',
+		0x3adff047, 'MAX_STAMINA',
+		0x441b7231, 'DEFEATED_MOLDUGA_COUNTER',
+		0x54679940, 'DEFEATED_HINOX_COUNTER',
+		0x57ee221d, 'FLAGS_WEAPON',
+		0x5f283289, 'ITEMS',
+		0x6150c6be, 'HORSE_REINS',
+		0x698266be, 'DEFEATED_TALUS_COUNTER',
+		0x69f17e8a, 'FLAGSV_SHIELD',
+		0x6a09fc59, 'ITEMS_QUANTITY',
+		0x73c29681, 'PLAYTIME',
+		0x7b74e117, 'HORSE_NAMES',
+		0x8a94e07a, 'KOROK_SEED_COUNTER',
+		0x9383490e, 'MapApp_MapIconNo',
+		0x97f925c3, 'RELIC_GERUDO',
+		0x982ba201, 'HORSE_POSITION',
+		0x9c6cfd3f, 'HORSE_MANES',
+		0xa40ba103, 'PLAYER_POSITION',
+		0xa6d926bc, 'FLAGSV_WEAPON',
+		0xc247b696, 'HORSE_TYPES',
+		0xc5238d2b, 'FLAGS_SHIELD',
+		0xc9328299, 'MOTORCYCLE', /* IsGet_Obj_Motorcycle */
+		0xce7afed3, 'MONS',
+		0xd913b769, 'MAPTYPE',
+		0xe1a0ca54, 'HORSE_BONDS', /* max=0x3f80 */
+		0xea9def3f, 'MapApp_MapIconPos',
+		0xf1cf4807, 'RELIC_GORON',
+		0xfda0cde4, 'RELIC_RITO'
+	],
+
+
+	/* private functions */
+	_toHexInt:function(i){var s=i.toString(16);while(s.length<8)s='0'+s;return '0x'+s},
+	_writeBoolean:function(offset,val,arrayIndex){if(arrayIndex)tempFile.writeU32(offset+8*arrayIndex,val?1:0);else tempFile.writeU32(offset,val?1:0)},
+	_writeValue:function(offset,val,arrayIndex){if(arrayIndex)tempFile.writeU32(offset+8*arrayIndex,val);else tempFile.writeU32(offset,val)},
+	_writeFloat32:function(offset,val,arrayIndex){if(arrayIndex)tempFile.writeF32(offset+8*arrayIndex,val);else tempFile.writeF32(offset,val)},
+	_writeString:function(offset,str,len){
+		len=len || 8;
+		var bytes=new TextEncoder().encode(str);
+		var byteLength=Math.min(bytes.length, len*4-1); // leave room for the null terminator
+		// Do not split a UTF-8 character when truncating to the field size.
+		while(byteLength>0 && byteLength<bytes.length && (bytes[byteLength]&0xc0)===0x80)
+			byteLength--;
+		for(var i=0; i<len; i++){
+			tempFile.writeBytes(offset,[0,0,0,0]);
+			for(var j=0; j<4 && i*4+j<byteLength; j++){
+				tempFile.writeU8(offset+j, bytes[i*4+j]);
+			}
+			offset+=8;
+		}
+	},
+	_writeString64:function(offset,str,arrayIndex){if(typeof arrayIndex==='number')offset+=this.Constants.STRING64_SIZE*arrayIndex;this._writeString(offset,str, 16);},
+	_writeString256:function(offset,str){this._writeString(offset,str, 64);},
+
+	_searchHash:function(hash){
+		for(var i=0x0c; i<tempFile.fileSize; i+=8)
+			if(hash===tempFile.readU32(i))
+				return i;
+		return false;
+	},
+	_readFromHash:function(hash){
+		var offset=this._searchHash(hash);
+		if(typeof offset === 'number')
+			return tempFile.readU32(offset+4);
+		return false;
+	},
+	_writeValueAtHash:function(hash,val){
+		var offset=this._searchHash(hash);
+		if(typeof offset==='number')
+			this._writeValue(offset+4,val);
+	},
+
+	_getOffsets:function(){
+		this.Offsets={};
+		this.Headers={};
+		var startSearchOffset=0x0c;
+		for(var i=0; i<this.Hashes.length; i+=2){
+			for(var j=startSearchOffset; j<tempFile.fileSize; j+=8){
+				if(this.Hashes[i]===tempFile.readU32(j)){
+					this.Offsets[this.Hashes[i+1]]=j+4;
+					this.Headers[this.Hashes[i+1]]=this.Hashes[i];
+					startSearchOffset=j+8;
+					break;
+				}
+			}
+			/*if(typeof this.Offsets[this.Hashes[i+1]] === 'undefined'){
+				console.log(this.Hashes[i+1]+' not found');
+			}*/
+		}
+	},
+
+
+	_getItemTranslation:function(itemId){
+		for(var i=0; i<BOTW_Data.Translations.length; i++)
+			if(BOTW_Data.Translations[i].items[itemId])
+				return BOTW_Data.Translations[i].items[itemId];
+		return '<span style="color:red">'+itemId+'</span>'
+	},
+	_getItemCategory:function(itemId){
+		for(var i=0; i<BOTW_Data.Translations.length; i++)
+			if(BOTW_Data.Translations[i].items[itemId])
+				return BOTW_Data.Translations[i].id;
+		return 'other'
+	},
+
+	_readString:function(offset, len){
+		len=len || 8;
+		var bytes=new Uint8Array(len*4);
+		for(var j=0; j<len; j++){
+			for(var k=0; k<4; k++)
+				bytes[j*4+k]=tempFile.readU8(offset+k);
+			offset+=8;
+		}
+		// Decode after joining the payloads: a UTF-8 character can span two records.
+		var end=bytes.indexOf(0);
+		return new TextDecoder('utf-8').decode(end===-1? bytes : bytes.subarray(0,end));
+	},
+	_readString64:function(offset,arrayIndex){
+		if(typeof arrayIndex==='number')
+			offset+=this.Constants.STRING64_SIZE*arrayIndex;
+		return this._readString(offset, 16);
+	},
+	_readString256:function(offset,){
+		return this._readString(offset, 64);
+	},
+
+	_loadItemName:function(i){
+		return this._readString64(this.Offsets.ITEMS+i*0x80);
+	},
+	_writeItemName:function(i,newItemNameId){
+		this._writeString64(this.Offsets.ITEMS, newItemNameId, i);
+	},
+	_getItemMaximumQuantity:function(itemId){
+		var cat=this._getItemCategory(itemId);
+		if(itemId.endsWith('Arrow') || itemId.endsWith('Arrow_A') || cat==='materials' || cat==='food'){
+			return 999;
+		}else if(cat==='weapons' || cat==='bows' || cat==='shields'){
+			return 6553500;
+		}else if(itemId==='Obj_DungeonClearSeal'){
+			return 120
+		}else if(itemId==='Obj_KorokNuts'){
+			return 900
+		}else{
+			return 0xffffffff;
+		}
+	},
+	_getItemQuantityOffset:function(i){
+		return this.Offsets.ITEMS_QUANTITY+i*0x08;
+	},
+	_getItemRow:function(i){
+		return getField('number-item'+i).parentElement.parentElement
+	},
+	_createItemRow:function(i,itemCat,isNewItem){
+		var itemNameId=this._loadItemName(i);
+		var isEquipment=(itemCat==='weapons' || itemCat==='bows' || itemCat==='shields');
+		var itemVal;
+		if(isNewItem){
+			/* 新增装备默认填入该物品的官方耐久度，其余物品默认数量 1 */
+			itemVal=isEquipment? this._getDefaultDurability(itemNameId) : 1;
+		}else{
+			itemVal=tempFile.readU32(this._getItemQuantityOffset(i));
+		}
+
+		var img=new Image();
+		img.id='icon'+i;
+		img.src=BOTW_Icons.getBlankIcon();
+
+		/*img.addEventListener('error', function(){
+			img.src=BOTW_Icons.getBlankIcon();
+		}, false);*/
+
+		var itemNumber=document.createElement('span');
+		itemNumber.className='item-number';
+		itemNumber.innerHTML='#'+i;
+
+		var span=document.createElement('span');
+		span.className='item-name clickable';
+		span.id='item-name'+i;
+		span.innerHTML=this._getItemTranslation(itemNameId);
+		span.addEventListener('click', function(){
+			SavegameEditor.editItem(i);
+		}, false);
+
+
+		var input;
+		if(itemCat && itemCat==='clothes'){
+			input=select('item'+i, BOTW_Data.DYE_COLORS, function(){
+				BOTW_Icons.setIcon(img, SavegameEditor._loadItemName(i), parseInt(this.value));
+			});
+			input.value=itemVal;
+
+			BOTW_Icons.setIcon(img, itemNameId, itemVal);
+		}else{
+			input=inputNumber('item'+i, 0, this._getItemMaximumQuantity(itemNameId), itemVal);
+			BOTW_Icons.setIcon(img, itemNameId);
+		}
+
+		var actions=document.createElement('div');
+		actions.className='row-actions';
+		var actionsHtml='<button type="button" class="row-actions-toggle" title="'+_('管理')+'" onclick="SavegameEditor.toggleRowMenu(event,'+i+')">&#8942;</button>'
+			+'<div class="row-actions-menu" id="row-actions-menu'+i+'">';
+		if(isEquipment){
+			actionsHtml+='<button type="button" onclick="SavegameEditor.restoreItemDurability('+i+')">'+_('修复耐久度')+'</button>'
+				+'<button type="button" onclick="SavegameEditor.setInfiniteDurability('+i+')">'+_('无限耐久度')+'</button>';
+		}
+		actionsHtml+='<button type="button" onclick="SavegameEditor.deleteItem('+i+')">'+_('删除')+'</button>'
+			+'</div>';
+		actions.innerHTML=actionsHtml;
+
+		var selectCell=document.createElement('div');
+		selectCell.className='row-select-cell';
+		selectCell.innerHTML='<input type="checkbox" class="row-select" onclick="SavegameEditor.onRowSelectChange()">';
+
+		/* 右侧输入区：2x2 四格（附加属性 / 数值 / 耐久度） */
+		var inputsBlock=document.createElement('div');
+		inputsBlock.className='row-inputs';
+
+		var modifierCell=document.createElement('div');
+		modifierCell.className='row-inputs-cell row-modifier';
+		var valueCell=document.createElement('div');
+		valueCell.className='row-inputs-cell row-value';
+		var primaryCell=document.createElement('div');
+		primaryCell.className='row-inputs-cell row-primary';
+		primaryCell.appendChild(input);
+
+		if(isEquipment){
+			inputsBlock.appendChild(modifierCell);
+			inputsBlock.appendChild(valueCell);
+		}else{
+			primaryCell.className+=' span-2';
+		}
+		inputsBlock.appendChild(primaryCell);
+
+		var r=row([1,1,6,4],
+			selectCell,
+			img,
+			span,
+			inputsBlock
+		);
+		r.className+=' row-items';
+		/* 管理按钮放在物品图标上方 */
+		r.children[1].insertBefore(actions, r.children[1].firstChild);
+		r.children[2].appendChild(itemNumber);
+
+		/* 英雄技能：在技能名称后提供升级/降级按钮 */
+		this._syncChampionSkillButton(i, itemNameId);
+		return r;
+	},
+	/* 按当前物品刷新行内英雄技能升级/降级按钮（会显示在下拉选择框后面） */
+	_syncChampionSkillButton:function(i, nameId){
+		var nameEl=document.getElementById('item-name'+i);
+		if(!nameEl || !nameEl.parentElement)
+			return;
+		var column=nameEl.parentElement;
+		var oldButton=column.querySelector('.row-upgrade-skill');
+		if(oldButton)
+			column.removeChild(oldButton);
+		var championSkill=this._getChampionSkill(nameId);
+		if(championSkill)
+			column.appendChild(this._createChampionSkillButton(i, nameId===championSkill.plus));
+	},
+
+	/* 物品下拉列表中同一名称只保留一项（Get_/x0 等重复数据被隐藏） */
+	/* 存档中可能残留同名物品的其它内部 ID，编辑时临时补一个选项以保证可以正常写回 */
+	_addTemporaryItemOption:function(itemId){
+		var optGroup=this.selectItem.categories[this._getItemCategory(itemId)];
+		var opt=document.createElement('option');
+		opt.value=itemId;
+		opt.innerHTML=this._getItemTranslation(itemId);
+		opt.temporary=true;
+		optGroup.appendChild(opt);
+		this.selectItem.value=itemId;
+	},
+	_removeTemporaryItemOptions:function(){
+		var options=this.selectItem.options;
+		for(var i=options.length-1; i>=0; i--)
+			if(options[i].temporary)
+				options[i].parentElement.removeChild(options[i]);
+	},
+
+	/* 一键把当前列表（武器/弓箭/盾牌）的耐久度修复为最高值 */
+	/* 装备默认耐久度（查不到时回退为最大值） */
+	_getDefaultDurability:function(itemId){
+		if(typeof BOTW_DEFAULT_DURABILITY!=='undefined' && BOTW_DEFAULT_DURABILITY[itemId])
+			return BOTW_DEFAULT_DURABILITY[itemId];
+		return 6553500;
+	},
+	/* 当前列表中已勾选的行 */
+	_getSelectedRows:function(cat){
+		var container=document.getElementById('container-'+cat);
+		if(!container)
+			return [];
+		return Array.prototype.filter.call(container.querySelectorAll('.row-items'), function(row){
+			var checkbox=row.querySelector('input.row-select');
+			return checkbox && checkbox.checked;
+		});
+	},
+	/* 修复耐久度：在已强化的基础上修复，低于默认值时补到默认值，不会把最大化后的数值降回默认 */
+	/* 修复耐久度：同时修复耐久度和数值。
+	   数值为默认(0)时修复到默认耐久和数值 0；数值非 0（强化/最大化状态）时两者都修复到最大值 */
+	restoreDurabilityAll:function(cat){
+		cat=cat || currentTab;
+		if(['weapons','bows','shields'].indexOf(cat)===-1)
+			return;
+
+		var container=document.getElementById('container-'+cat);
+		if(!container)
+			return;
+
+		var rows=this._getSelectedRows(cat);
+		var count=0;
+		for(var i=0; i<rows.length; i++){
+			var nameEl=rows[i].querySelector('.item-name');
+			var input=rows[i].querySelector('input[id^="number-item"]');
+			if(!input || !nameEl)
+				continue;
+
+			var itemIndex=parseInt(nameEl.id.replace('item-name',''));
+			var defaultDurability=this._getDefaultDurability(this._loadItemName(itemIndex));
+			var modifierValue=rows[i].querySelector('input[id^="number-modifier-"]');
+			var bonus=(modifierValue && !isNaN(parseInt(modifierValue.value)))? parseInt(modifierValue.value) : 0;
+			var maxDurability=(typeof input.maxValue==='number')? input.maxValue : 6553500;
+
+			/* 只修复耐久度输入框：修复目标为该物品支持的上限（默认耐久 + 页面数值，不超过最大值），
+			   不修改数值输入框 */
+			var target=Math.min(defaultDurability+bonus, maxDurability);
+
+			/* 修复不会把已有的耐久度降低 */
+			var currentDurability=parseInt(input.value);
+			if(isNaN(currentDurability))
+				currentDurability=0;
+			if(currentDurability>target)
+				target=currentDurability;
+
+			if(String(input.value)!==String(target)){
+				input.value=target;
+				count++;
+			}
+		}
+
+		this.showToast(_('已修复 ')+count+_(' 件装备的耐久度'));
+	},
+	/* 恢复默认耐久度：把装备耐久度和数值改回官方初始值 */
+	restoreDefaultDurabilityAll:function(cat){
+		cat=cat || currentTab;
+		if(['weapons','bows','shields'].indexOf(cat)===-1)
+			return;
+
+		var container=document.getElementById('container-'+cat);
+		if(!container)
+			return;
+
+		var rows=this._getSelectedRows(cat);
+		var count=0;
+		for(var i=0; i<rows.length; i++){
+			var nameEl=rows[i].querySelector('.item-name');
+			var input=rows[i].querySelector('input[id^="number-item"]');
+			if(!input || !nameEl)
+				continue;
+
+			var itemIndex=parseInt(nameEl.id.replace('item-name',''));
+			var defaultDurability=this._getDefaultDurability(this._loadItemName(itemIndex));
+			var modifierValue=rows[i].querySelector('input[id^="number-modifier-"]');
+
+			var changed=false;
+			if(String(input.value)!==String(defaultDurability)){
+				input.value=defaultDurability;
+				changed=true;
+			}
+			if(modifierValue && String(modifierValue.value)!=='0'){
+				modifierValue.value=0;
+				changed=true;
+			}
+
+			if(changed)
+				count++;
+		}
+
+		this.showToast(count>0 ? (_('已将 ')+count+_(' 件装备恢复为默认耐久度')) : _('所选装备已是默认耐久度'));
+	},
+	/* 一键把当前列表装备的耐久度和数值都设为最大值 */
+	maximizeDurabilityAll:function(cat){
+		cat=cat || currentTab;
+		if(['weapons','bows','shields'].indexOf(cat)===-1)
+			return;
+
+		var container=document.getElementById('container-'+cat);
+		if(!container)
+			return;
+
+		var rows=this._getSelectedRows(cat);
+		var count=0;
+		for(var i=0; i<rows.length; i++){
+			var changed=false;
+
+			var input=rows[i].querySelector('input[id^="number-item"]');
+			if(input && typeof input.maxValue==='number' && String(input.value)!==String(input.maxValue)){
+				input.value=input.maxValue;
+				changed=true;
+			}
+
+			var modifierValue=rows[i].querySelector('input[id^="number-modifier-"]');
+			if(modifierValue && typeof modifierValue.maxValue==='number' && String(modifierValue.value)!==String(modifierValue.maxValue)){
+				modifierValue.value=modifierValue.maxValue;
+				changed=true;
+			}
+
+			if(changed)
+				count++;
+		}
+
+		this.showToast(_('已将 ')+count+_(' 件装备的耐久度和数值设为最大值'));
+	},
+
+	/* 按当前语言数据源重建物品下拉（同名物品只保留一个） */
+	_buildItemOptions:function(){
+		var selected=this.selectItem.value;
+		this.selectItem.innerHTML='';
+		this.selectItem.categories={};
+		var usedNames={};
+		for(var i=0; i<BOTW_Data.Translations.length; i++){
+			var optGroup=document.createElement('optgroup');
+			optGroup.label=BOTW_Data.Translations[i].label || BOTW_Data.Translations[i].id;
+
+			for(var item in BOTW_Data.Translations[i].items){
+				var itemName=BOTW_Data.Translations[i].items[item];
+				/* 同一物品存在多个内部 ID（Get_ 前缀、_00 后缀等），下拉列表中只保留一项 */
+				if(usedNames[itemName])
+					continue;
+				usedNames[itemName]=true;
+
+				var opt=document.createElement('option');
+				opt.value=item;
+				opt.group=BOTW_Data.Translations[i].id;
+				opt.innerHTML=itemName;
+				optGroup.appendChild(opt);
+			}
+			this.selectItem.appendChild(optGroup);
+			this.selectItem.categories[BOTW_Data.Translations[i].id]=optGroup;
+		}
+		if(selected)
+			this.selectItem.value=selected;
+	},
+
+	/* 用当前语言数据重建下拉选项，保留已选值 */
+	_fillSelectWithData:function(selectEl, items){
+		if(!selectEl || !items)
+			return;
+		var value=selectEl.value;
+		selectEl.innerHTML='';
+		for(var i=0; i<items.length; i++){
+			var opt=document.createElement('option');
+			if(typeof items[i]==='object'){
+				opt.value=items[i].value;
+				opt.innerHTML=items[i].name;
+			}else{
+				opt.value=i;
+				opt.innerHTML=items[i];
+			}
+			selectEl.appendChild(opt);
+		}
+		selectEl.value=value;
+	},
+
+	/* 切换语言后刷新物品下拉、行内名称、附加属性与染色 */
+	refreshLanguage:function(){
+		if(!this.selectItem)
+			return;
+
+		/* 结束正在编辑的物品名下拉，避免重建时打断 */
+		if(this.selectItem.parentElement){
+			this.selectItem.parentElement.removeChild(this.selectItem);
+			currentEditingItem=null;
+		}
+
+		this._buildItemOptions();
+		if(this.selectItem.value==='' && this.selectItem.categories.clothes)
+			this.selectItem.value=this.selectItem.categories.clothes.children[0].value;
+
+		var i=0;
+		while(document.getElementById('item-name'+i)){
+			var nameEl=document.getElementById('item-name'+i);
+			nameEl.innerHTML=this._getItemTranslation(this._loadItemName(i));
+
+			var dyeSelect=document.getElementById('select-item'+i);
+			if(dyeSelect)
+				this._fillSelectWithData(dyeSelect, BOTW_Data.DYE_COLORS);
+
+			i++;
+		}
+
+		['weapons','bows','shields'].forEach(function(cat){
+			var j=0;
+			while(document.getElementById('select-modifier-'+cat+'-'+j)){
+				SavegameEditor._fillSelectWithData(
+					document.getElementById('select-modifier-'+cat+'-'+j),
+					BOTW_Data.MODIFIERS
+				);
+				j++;
+			}
+		});
+	},
+
+	addItem:function(){
+		try{
+			var i=0;
+			while(document.getElementById('number-item'+i) || document.getElementById('select-item'+i)){
+				i++;
+			}
+			if(i>=this.Constants.MAX_ITEMS){
+				MarcDialogs.alert(_('物品数量已达上限（')+this.Constants.MAX_ITEMS+_(' 个），无法继续添加。'));
+				return;
+			}
+
+			var optGroup=this.selectItem.categories[currentTab];
+			if(!optGroup || !optGroup.children.length){
+				MarcDialogs.alert(_('添加物品失败：当前分类（')+currentTab+_('）没有可选物品。'));
+				return;
+			}
+
+			if(this._getItemCategory(this.selectItem.value)===currentTab){
+				this.selectItem.selectedIndex++;
+				if(this._getItemCategory(this.selectItem.value)!==currentTab || this.selectItem.value==='')
+					this.selectItem.value=optGroup.children[0].value;
+			}else{
+				this.selectItem.value=optGroup.children[0].value;
+			}
+			var itemNameId=this.selectItem.value;
+
+			/* 重要物品唯一性：已有的不再重复添加（英雄技能原版/加强版整组跳过），自动跳到后面的物品 */
+			var keyItemTries=0;
+			while(keyItemTries++<optGroup.children.length){
+				if(!this._isKeyItemConflict(itemNameId))
+					break;
+				itemNameId=this._advanceItemSelect();
+			}
+
+			/* 遍历完整个分类仍只有已存在的物品，则不再添加 */
+			if(this._isKeyItemConflict(itemNameId)){
+				this.showToast(_('重要物品均已存在，未添加新物品'));
+				return;
+			}
+
+			this._writeItemName(i,itemNameId);
+			var row=this._createItemRow(i, this._getItemCategory(itemNameId), true);
+			document.getElementById('container-'+this._getItemCategory(itemNameId)).appendChild(row);
+			
+			(row.previousElementSibling || row).scrollIntoView({block:'start', behavior:'smooth'});
+			this.editItem(i);
+
+			// Add Modifier Select and Input if Weapon, Shield or Bow
+			const itemCat = this._getItemCategory(itemNameId)
+			if(["weapons","shields","bows"].includes(itemCat)) {
+				let cat = itemCat.slice(0, -1) // remove trailing s
+				let item_num = document.getElementById(`container-${itemCat}`).childElementCount - 1
+				/* 新增装备的附加属性默认清空，数值为 0 */
+				this.addModifierFlagsToItem(item_num, cat, row, true)
+			}
+
+			/* 装备按官方默认数据填写，不沿用上一件的数量/耐久度/附加属性 */
+			if(["weapons","shields","bows"].indexOf(itemCat)===-1)
+				this._applyPreviousItemSettings(i);
+			lastAddedItemIndex[currentTab]=i;
+			this.onRowSelectChange();
+		}catch(e){
+			MarcDialogs.alert(_('添加物品失败：')+e.message);
+		}
+	},
+
+	_getItemRowElement:function(i){
+		var nameEl=document.getElementById('item-name'+i);
+		return nameEl? nameEl.parentElement.parentElement : null;
+	},
+
+	/* 读取上一次添加的那一行，把数值复制到新行；超出新物品上限时取上限 */
+	_applyPreviousItemSettings:function(i){
+		var prevIndex=lastAddedItemIndex[currentTab];
+		if(typeof prevIndex!=='number' || prevIndex===i)
+			return;
+		var prevRow=this._getItemRowElement(prevIndex);
+		var newRow=this._getItemRowElement(i);
+		if(!prevRow || !newRow)
+			return;
+
+		/* 主输入：数量 / 耐久度 / 染色 */
+		var prevValue=prevRow.querySelector('.row-primary input, .row-primary select');
+		var newValue=newRow.querySelector('.row-primary input, .row-primary select');
+		if(prevValue && newValue && prevValue.value!==''){
+			var value=prevValue.value;
+			var numeric=parseInt(value);
+			if(typeof newValue.maxValue==='number'){
+				value=Math.min(isNaN(numeric)? 0 : numeric, newValue.maxValue);
+			}
+			newValue.value=value;
+		}
+
+		/* 附加属性类型 + 数值 */
+		var prevMods=prevRow.querySelectorAll('.row-modifier select, .row-value input');
+		var newMods=newRow.querySelectorAll('.row-modifier select, .row-value input');
+		if(prevMods.length===2 && newMods.length===2){
+			newMods[0].value=prevMods[0].value;
+			var modValue=parseInt(prevMods[1].value);
+			if(isNaN(modValue))
+				modValue=0;
+			if(typeof newMods[1].maxValue==='number')
+				modValue=Math.min(modValue, newMods[1].maxValue);
+			newMods[1].value=modValue;
+		}
+	},
+
+    addModifierFlagsToItem: function(i, itemCat, row, resetFlags) {
+        let col = itemCat
+        let cat = col.toUpperCase()
+        if(typeof this.Offsets[`FLAGS_${cat}`]!=='number' || typeof this.Offsets[`FLAGSV_${cat}`]!=='number')
+            return;
+        /* 新增装备：附加属性与数值恢复官方默认（无加成） */
+        if(resetFlags){
+            tempFile.writeU32(this.Offsets[`FLAGS_${cat}`]+i*8, 0);
+            tempFile.writeU32(this.Offsets[`FLAGSV_${cat}`]+i*8, 0);
+        }
+        // Get Item Modifier by name and index
+				var modifier = tempFile.readU32(this.Offsets[`FLAGS_${cat}`]+i*8);
+				var modifierSelect = select('modifier-'+col+'s-'+i,
+                                    BOTW_Data.MODIFIERS.concat({value:modifier,name:this._toHexInt(modifier)}));
+				modifierSelect.value=modifier;
+        // Grab 2nd child in row and append select and input
+				var modifierCell=row.querySelector('.row-modifier');
+				if(modifierCell)
+					modifierCell.appendChild(modifierSelect);
+				var modifierValueInput=inputNumber(
+            'modifier-'+col+'s-value-'+i, 0, 0xffffffff,
+            tempFile.readU32(this.Offsets[`FLAGSV_${cat}`]+i*8)
+        );
+				modifierValueInput.title=_('这里填写左侧「附加属性」的加成数值，不是攻击力或耐久度本身：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；速射、狙击、投掷、盾防等属性一般填 0。0 表示无加成，4294967295 为可填写最大值');
+				var valueCell=row.querySelector('.row-value');
+				if(valueCell)
+					valueCell.appendChild(modifierValueInput);
+    },
+
+	editItem:function(i){
+		currentEditingItem=i;
+		var itemNameId=this._loadItemName(i);
+		this._removeTemporaryItemOptions();
+		this.selectItem.value=itemNameId;
+		if(this.selectItem.value!==itemNameId)
+			this._addTemporaryItemOption(itemNameId);
+		this.filterItems(currentTab);
+		document.getElementById('item-name'+i).innerHTML='';
+		document.getElementById('item-name'+i).parentElement.appendChild(this.selectItem);
+		this.selectItem.focus();
+		this.selectItem.click();
+		/* 添加/编辑英雄技能时，升级按钮显示在下拉选择框后面 */
+		this._syncChampionSkillButton(i, itemNameId);
+	},
+	editItem2:function(i,nameId){
+		var oldCat=this._getItemCategory(this._loadItemName(i));
+		var newCat=this._getItemCategory(nameId);
+
+		if(oldCat!==newCat){
+			var row=this._getItemRow(i);
+			row.parentElement.removeChild(row);
+			document.getElementById('container-'+newCat).appendChild(row);
+			showTab(newCat);
+			(row.previousElementSibling || row).scrollIntoView({block:'start', behavior:'smooth'});
+		}
+		this._writeItemName(i, nameId);
+		document.getElementById('item-name'+i).innerHTML=this._getItemTranslation(nameId);
+		BOTW_Icons.setIcon(document.getElementById('icon'+i), nameId);
+		if(document.getElementById('number-item'+i))
+			document.getElementById('number-item'+i).maxValue=this._getItemMaximumQuantity(nameId);
+		/* 更换装备后同步为该物品的官方默认耐久度 */
+		if(['weapons','bows','shields'].indexOf(newCat)!==-1){
+			var durabilityInput=document.getElementById('number-item'+i);
+			if(durabilityInput)
+				durabilityInput.value=this._getDefaultDurability(nameId);
+		}
+
+		/* 切换物品后同步英雄技能的升级/降级按钮 */
+		this._syncChampionSkillButton(i, nameId);
+	},
+	/* 生成行内英雄技能升级/降级按钮 */
+	_createChampionSkillButton:function(i, isPlus){
+		var button=document.createElement('button');
+		button.type='button';
+		button.className='row-upgrade-skill';
+		button.innerText=isPlus? _('降级') : _('升级');
+		button.addEventListener('click', function(){
+			SavegameEditor.toggleChampionSkill(i);
+		}, false);
+		return button;
+	},
+	
+	filterItems:function(category){
+		for (let key in this.selectItem.categories) {
+			this.selectItem.categories[key].hidden = (category !== null && category !== key);
+		}
+	},
+
+	_getModifierOffset1:function(type){
+		if(type==='bows')
+			return this.Offsets.FLAGS_BOW;
+		else if(type==='shields')
+			return this.Offsets.FLAGS_SHIELDS;
+		else
+			return this.Offsets.FLAGS_WEAPON;
+	},
+	_getModifierOffset2:function(type){
+		if(type==='bows')
+			return this.Offsets.FLAGSV_BOW;
+		else if(type==='shields')
+			return this.Offsets.FLAGSV_SHIELD;
+		else
+			return this.Offsets.FLAGSV_WEAPON;
+	},
+
+	editModifier2:function(type,i,modifier,val){
+		tempFile.writeU32(this._getModifierOffset1(type)+i*0x08, modifier);
+		tempFile.writeU32(this._getModifierOffset2(type)+i*0x08, val);
+	},
+
+	setHorseName:function(i,val){
+		if(i<5)
+			this._writeString64(this.Offsets.HORSE_NAMES, val, i);
+	},
+	setHorseSaddle:function(i,val){
+		if(i<5)
+			this._writeString64(this.Offsets.HORSE_SADDLES, val, i);
+	},
+	setHorseReins:function(i,val){
+		if(i<5)
+			this._writeString64(this.Offsets.HORSE_REINS, val, i);
+	},
+	setHorseType:function(i,val){
+		if(currentEditingItem<6){
+			this._writeString64(this.Offsets.HORSE_TYPES, val, i);
+			/* fix mane */
+			this._writeString64(this.Offsets.HORSE_MANES, (val==='GameRomHorse00L'?'Horse_Link_Mane_00L':'Horse_Link_Mane'), i);
+		}
+	},
+
+	_arrayToSelectOpts:function(arr){
+		var arr2=[];
+		for(var i=0; i<arr.length; i++){
+			var name=BOTW_Data.Translations[6].items[arr[i]] || arr[i];
+			arr2.push({name:name, value:arr[i]});
+		}
+		return arr2;
+	},
+
+	/* check if savegame is valid */
+	_checkValidSavegameByConsole:function(switchMode){
+		var CONSOLE=switchMode?'Switch':'Wii U';
+		tempFile.littleEndian=switchMode;
+		for(var i=0; i<this.Constants.FILESIZE.length; i++){
+			var versionHash=tempFile.readU32(0);
+
+			if(tempFile.fileSize===this.Constants.FILESIZE[i] && versionHash===this.Constants.HEADER[i] && tempFile.readU32(4)===0xffffffff){
+				this._getOffsets(i);
+				setValue('version', this.Constants.VERSION[i]+' ('+CONSOLE+')');
+				return true;
+			}else if((tempFile.fileSize>=896976 && tempFile.fileSize<=1500000) && versionHash===this.Constants.HEADER[i] && tempFile.readU32(4)===0xffffffff){ /* check for mods, filesizes vary */
+				this._getOffsets(i);
+				setValue('version', this.Constants.VERSION[i]+'<small>mod</small> ('+CONSOLE+')');
+				return true;			
+			}
+		}
+		
+		
+
+		return false
+	},
+	checkValidSavegame:function(){
+		return this._checkValidSavegameByConsole(false) || this._checkValidSavegameByConsole(true);
+	},
+
+
+	preload:function(){
+		this.selectItem=document.createElement('select');
+		this.selectItem.addEventListener('blur', function(){
+			//console.log('blur');
+			if(currentEditingItem===null)
+				return;
+			SavegameEditor.editItem2(currentEditingItem, this.value);
+			SavegameEditor._removeTemporaryItemOptions();
+			this.parentElement.removeChild(this);
+			currentEditingItem=null;
+		}, false);
+
+		setNumericRange('rupees', 0, 999999);
+		setNumericRange('mons', 0, 999999);
+		setNumericRange('relic-gerudo', 0, 99);
+		setNumericRange('relic-goron', 0, 99);
+		setNumericRange('relic-rito', 0, 99);
+		setNumericRange('map-pins-to-add', 1, MAX_MAP_PINS);
+
+		/* prepare edit item selector */
+		this._buildItemOptions();
+		this.selectItem.value='Armor_180_Lower';
+
+		/* map position selectors */
+		select(
+			'pos-maptype',
+			[
+				'?',
+				{value:'MainField',name:'MainField'},
+				{value:'MainFieldDungeon',name:'MainFieldDungeon'}
+			],
+			function(){
+				if(this.value==='MainField'){
+					setValue('pos-map','A-1');
+				}else if(this.value==='MainFieldDungeon'){
+					setValue('pos-map','RemainsElectric');
+					fixDungeonCoordinates();
+				}
+			}
+		);
+
+		var maps=['?'];
+		for(var i=0; i<10; i++){
+			for(var j=0; j<8; j++){
+				var map=(String.fromCharCode(65+i))+'-'+(j+1);
+				maps.push({value:map,name:map});
+			}
+		}
+		for(var i=0; i<120; i++){
+			var map='Dungeon'
+			if(i<100)
+				map+='0';
+			if(i<10)
+				map+='0';
+			map+=i;
+			maps.push({value:map,name:map});
+		}
+		maps.push({value:'RemainsElectric',name:'RemainsElectric'});
+		maps.push({value:'RemainsFire',name:'RemainsFire'});
+		maps.push({value:'RemainsWater',name:'RemainsWater'});
+		maps.push({value:'RemainsWind',name:'RemainsWind'});
+		select('pos-map', maps, function(){
+			if(/^.-\d$/.test(this.value)){
+				setValue('pos-maptype','MainField');
+			}else if(/^Remains/.test(this.value)){
+				setValue('pos-maptype','MainFieldDungeon');
+				fixDungeonCoordinates();
+			}else if(/^Dungeon/.test(this.value)){
+				setValue('pos-maptype','MainFieldDungeon');
+			}
+		});
+
+
+		/* horses */
+		for(var i=0; i<6; i++){
+			if(i<5){
+				get('input-horse'+i+'-name').horseIndex=i;
+				get('input-horse'+i+'-name').addEventListener('change', function(){SavegameEditor.setHorseName(this.horseIndex, this.value)}, false);
+				get('select-horse'+i+'-saddles').horseIndex=i;
+				get('select-horse'+i+'-saddles').addEventListener('change', function(){SavegameEditor.setHorseSaddle(this.horseIndex, this.value)}, false);
+				get('select-horse'+i+'-reins').horseIndex=i;
+				get('select-horse'+i+'-reins').addEventListener('change', function(){SavegameEditor.setHorseReins(this.horseIndex, this.value)}, false);
+			}
+			get('select-horse'+i+'-type').horseIndex=i;
+			get('select-horse'+i+'-type').addEventListener('change', function(){SavegameEditor.setHorseType(this.horseIndex, this.value)}, false);
+
+			select('horse'+i+'-saddles', this._arrayToSelectOpts(BOTW_Data.HORSE_SADDLES));
+			select('horse'+i+'-reins', this._arrayToSelectOpts(BOTW_Data.HORSE_REINS));
+			select('horse'+i+'-type', this._arrayToSelectOpts(i===5?BOTW_Data.HORSE_TYPES.concat(BOTW_Data.HORSE_TYPES_UNTAMMED):BOTW_Data.HORSE_TYPES));
+		}
+		
+		
+		
+		MarcTooltips.add('.tab-button',{className:'dark',fixed:true});
+	},
+
+	_timeToString:function(timeVal){
+		var seconds=timeVal%60;
+		if(seconds<10)seconds='0'+seconds;
+		var minutes=parseInt(timeVal/60)%60;
+		if(minutes<10)minutes='0'+minutes;
+		return parseInt(timeVal/3600)+':'+minutes+':'+seconds;
+	},
+
+	/* load function */
+	load:function(){
+		tempFile.fileName='game_data.sav';
+
+		/* 进入编辑界面后隐藏语言选择（只在载入存档的界面提供切换） */
+		var languageBlock=document.getElementById('container-language');
+		if(languageBlock)
+			languageBlock.style.display='none';
+
+
+		/* prepare editor */
+		setValue('rupees', tempFile.readU32(this.Offsets.RUPEES));
+		setValue('mons', tempFile.readU32(this.Offsets.MONS));
+		setValue('max-hearts', tempFile.readU32(this.Offsets.MAX_HEARTS));
+		setValue('max-stamina', tempFile.readU32(this.Offsets.MAX_STAMINA));
+
+		setValue('relic-gerudo', tempFile.readU32(this.Offsets.RELIC_GERUDO));
+		setValue('relic-goron', tempFile.readU32(this.Offsets.RELIC_GORON));
+		setValue('relic-rito', tempFile.readU32(this.Offsets.RELIC_RITO));
+
+		setValue('koroks', tempFile.readU32(this.Offsets.KOROK_SEED_COUNTER));
+		setValue('defeated-hinox', tempFile.readU32(this.Offsets.DEFEATED_HINOX_COUNTER));
+		setValue('defeated-talus', tempFile.readU32(this.Offsets.DEFEATED_TALUS_COUNTER));
+		setValue('defeated-molduga', tempFile.readU32(this.Offsets.DEFEATED_MOLDUGA_COUNTER));
+		setValue('playtime',this._timeToString(tempFile.readU32(this.Offsets.PLAYTIME)));
+
+
+		/* 大师摩托：始终显示该行，若存档中没有对应标记则禁用勾选 */
+		var motorcycleCheckbox=document.getElementById('checkbox-motorcycle');
+		document.getElementById('row-motorcycle').style.display='flex';
+		if(typeof this.Offsets.MOTORCYCLE==='number'){
+			motorcycleCheckbox.disabled=false;
+			motorcycleCheckbox.checked=!!tempFile.readU32(this.Offsets.MOTORCYCLE);
+			motorcycleCheckbox.title='';
+		}else{
+			motorcycleCheckbox.disabled=true;
+			motorcycleCheckbox.checked=false;
+			motorcycleCheckbox.title=_('此存档中没有大师摩托数据（DLC2 未解锁）');
+		}
+
+
+		/* coordinates */
+		setValue('pos-x', tempFile.readF32(this.Offsets.PLAYER_POSITION));
+		setValue('pos-y', tempFile.readF32(this.Offsets.PLAYER_POSITION+8));
+		setValue('pos-z', tempFile.readF32(this.Offsets.PLAYER_POSITION+16));
+
+		var map=this._readString(this.Offsets.MAP);
+		var mapType=this._readString(this.Offsets.MAPTYPE);
+		getField('pos-map').children[0].value=map;
+		getField('pos-map').children[0].innerHTML='* '+map+' *';
+		getField('pos-maptype').children[0].value=mapType;
+		getField('pos-maptype').children[0].innerHTML='* '+mapType+' *';
+		setValue('pos-map',map)
+		setValue('pos-maptype',mapType)
+
+		setValue('pos-x-horse', tempFile.readF32(this.Offsets.HORSE_POSITION));
+		setValue('pos-y-horse', tempFile.readF32(this.Offsets.HORSE_POSITION+8));
+		setValue('pos-z-horse', tempFile.readF32(this.Offsets.HORSE_POSITION+16));
+
+
+		/* map pins */
+		loadMapPins();
+
+
+		/* items */
+		empty('container-weapons');
+		empty('container-bows');
+		empty('container-shields');
+		empty('container-clothes');
+		empty('container-materials');
+		empty('container-food');
+		empty('container-other');
+
+    let out_of_order = []
+		var modifiersArray=[0,0,0];
+		var search=0; //0:weapons, 1:bows, 2:shields
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			var itemNameId=this._loadItemName(i);
+			if(itemNameId==='')
+				break;
+
+			var itemCat=this._getItemCategory(itemNameId);
+			document.getElementById('container-'+itemCat).appendChild(
+				this._createItemRow(i, itemCat)
+			);
+
+			if(search===0 && itemCat==='bows'){
+				search=1;
+			}else if(search===0 && itemCat==='shields'){
+				search=2;
+			}else if(search===1 && itemCat==='shields'){
+				search=2;
+			}else if(itemCat!=='weapons' && itemCat!=='bows' && itemCat!=='shields'){
+				search=3;
+			}
+
+			if(itemCat==='weapons' && search===0){
+				modifiersArray[0]++;
+			}else if(itemCat==='bows' && search===1 && itemNameId.startsWith('Weapon_')){
+				modifiersArray[1]++;
+      }else if(itemCat === "bows" && search == 1 && !itemNameId.startsWith('Weapon_')){
+			}else if(itemCat==='shields' && search===2){
+				modifiersArray[2]++;
+			} else if(["weapons", "bows", "shields"].includes(itemCat )) {
+          const el = document.getElementById(`container-${itemCat}`).lastChild
+          out_of_order.push({itemCat, el})
+      }
+		}
+		/* 只给耐久度输入框挂提示，数值输入框用自身的说明（见 addModifierFlagsToItem） */
+		MarcTooltips.add('#container-weapons input[id^="number-item"]',{text:_('耐久度：装备可用的总耐久值'),position:'bottom',align:'right'});
+		MarcTooltips.add('#container-bows input[id^="number-item"]',{text:_('耐久度：装备可用的总耐久值'),position:'bottom',align:'right'});
+		MarcTooltips.add('#container-shields input[id^="number-item"]',{text:_('耐久度：装备可用的总耐久值'),position:'bottom',align:'right'});
+		BOTW_Icons.startLoadingIcons();
+
+		/* modifier column */
+		var modifierColumns=['weapon','bow','shield'];
+		for(var j=0; j<3; j++){
+			var modifierColumn=modifierColumns[j];
+			for(var i=0; i<modifiersArray[j]; i++){
+				var modifier=tempFile.readU32(this.Offsets['FLAGS_'+modifierColumn.toUpperCase()]+i*8);
+				var modifierSelect=select('modifier-'+modifierColumn+'s-'+i, BOTW_Data.MODIFIERS.concat({value:modifier,name:this._toHexInt(modifier)}));
+				modifierSelect.value=modifier;
+
+				var additional=document.getElementById('container-'+modifierColumn+'s').children[i].children[3];
+				additional.appendChild(modifierSelect);
+				var modifierValueInput=inputNumber('modifier-'+modifierColumn+'s-value-'+i, 0, 0xffffffff, tempFile.readU32(this.Offsets['FLAGSV_'+modifierColumn.toUpperCase()]+i*8));
+				modifierValueInput.title=_('数值：附加属性的加成值，不是攻击力或耐久度本身。攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成，4294967295 为最大值');
+				additional.appendChild(modifierValueInput);
+			}
+		}
+
+		var modifierValueTip=_('数值：附加属性的加成值，不是攻击力或耐久度本身。攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成，4294967295 为最大值');
+		MarcTooltips.add('#container-weapons input[id^="number-modifier-"]',{text:modifierValueTip,position:'bottom',align:'right'});
+		MarcTooltips.add('#container-bows input[id^="number-modifier-"]',{text:modifierValueTip,position:'bottom',align:'right'});
+		MarcTooltips.add('#container-shields input[id^="number-modifier-"]',{text:modifierValueTip,position:'bottom',align:'right'});
+
+    for(const item of out_of_order) {
+      let n = ["weapons", "bows","shields"].indexOf(item.itemCat)
+      if(n < 0) { continue }
+      let item_num = modifiersArray[n]
+      modifiersArray[n] += 1
+      let key = `container-${item.itemCat}`
+      let cat = item.itemCat.slice(0, -1) // remove trailing 's'
+      this.addModifierFlagsToItem(item_num, cat, item.el)
+    }
+
+
+		/* horses */
+		for(var i=0; i<6; i++){
+			if(i<5){
+				setValue('horse'+i+'-name',this._readString64(this.Offsets.HORSE_NAMES, i));
+				setValue('horse'+i+'-saddles',this._readString64(this.Offsets.HORSE_SADDLES, i));
+				setValue('horse'+i+'-reins',this._readString64(this.Offsets.HORSE_REINS, i));
+			}
+			var horseType=this._readString64(this.Offsets.HORSE_TYPES, i);
+			if(horseType){
+				setValue('horse'+i+'-type',horseType);
+				get('row-horse'+i).style.visibility='visible';
+			}else{
+				get('row-horse'+i).style.visibility='hidden';
+			}
+		}
+
+
+		showTab('home');
+
+		/* scale score */
+		setValue('scale-score', BOTWScoreCalculator.calculate());
+		updateCompletionCounts();
+	},
+
+	/* save function */
+	save:function(){
+		this._flushToBuffer();
+		tempFile.save();
+	},
+	/* 把界面上的所有修改写入内存中的存档数据（不下载） */
+	_flushToBuffer:function(){
+		/* STATS */
+		tempFile.writeU32(this.Offsets.RUPEES, getValue('rupees'));
+		tempFile.writeU32(this.Offsets.MONS, getValue('mons'));
+		tempFile.writeU32(this.Offsets.MAX_HEARTS, getValue('max-hearts'));
+		tempFile.writeU32(this.Offsets.MAX_STAMINA, getValue('max-stamina'));
+
+		tempFile.writeU32(this.Offsets.RELIC_GERUDO, getValue('relic-gerudo'));
+		tempFile.writeU32(this.Offsets.RELIC_GORON, getValue('relic-goron'));
+		tempFile.writeU32(this.Offsets.RELIC_RITO, getValue('relic-rito'));
+		
+		tempFile.writeU32(this.Offsets.KOROK_SEED_COUNTER, getValue('koroks'));
+		tempFile.writeU32(this.Offsets.DEFEATED_HINOX_COUNTER, getValue('defeated-hinox'));
+		tempFile.writeU32(this.Offsets.DEFEATED_TALUS_COUNTER, getValue('defeated-talus'));
+		tempFile.writeU32(this.Offsets.DEFEATED_MOLDUGA_COUNTER, getValue('defeated-molduga'));
+		
+
+		/* MOTORCYCLE */
+		if(this.Offsets.MOTORCYCLE){
+			tempFile.writeU32(this.Offsets.MOTORCYCLE, getField('checkbox-motorcycle').checked?1:0);
+		}
+
+
+
+		/* COORDINATES */
+		tempFile.writeF32(this.Offsets.PLAYER_POSITION, getValue('pos-x'));
+		tempFile.writeF32(this.Offsets.PLAYER_POSITION+8, getValue('pos-y'));
+		tempFile.writeF32(this.Offsets.PLAYER_POSITION+16, getValue('pos-z'));
+		
+		this._writeString(this.Offsets.MAP, getValue('pos-map'))
+		this._writeString(this.Offsets.MAPTYPE, getValue('pos-maptype'))
+
+		tempFile.writeF32(this.Offsets.HORSE_POSITION, getValue('pos-x-horse'));
+		tempFile.writeF32(this.Offsets.HORSE_POSITION+8, getValue('pos-y-horse'));
+		tempFile.writeF32(this.Offsets.HORSE_POSITION+16, getValue('pos-z-horse'));
+
+
+		/* ITEMS */
+		var quantityInputs=document.querySelectorAll('[id^="number-item"], [id^="select-item"]');
+		for(var i=0; i<quantityInputs.length; i++){
+			var itemIndex=parseInt(quantityInputs[i].id.replace(/^(number-item|select-item)/, ''));
+			if(!isNaN(itemIndex))
+				tempFile.writeU32(this._getItemQuantityOffset(itemIndex), getValue('item'+itemIndex));
+		}
+
+		/* modifiers */
+		for(var i=0; document.getElementById('select-modifier-weapons-'+i); i++){
+			tempFile.writeU32(this.Offsets.FLAGS_WEAPON+i*8, getValue('modifier-weapons-'+i));
+			tempFile.writeU32(this.Offsets.FLAGSV_WEAPON+i*8, getValue('modifier-weapons-value-'+i));
+		}
+		for(var i=0; document.getElementById('select-modifier-bows-'+i); i++){
+			tempFile.writeU32(this.Offsets.FLAGS_BOW+i*8, getValue('modifier-bows-'+i));
+			tempFile.writeU32(this.Offsets.FLAGSV_BOW+i*8, getValue('modifier-bows-value-'+i));
+		}
+		for(var i=0; document.getElementById('select-modifier-shields-'+i); i++){
+			tempFile.writeU32(this.Offsets.FLAGS_SHIELD+i*8, getValue('modifier-shields-'+i));
+			tempFile.writeU32(this.Offsets.FLAGSV_SHIELD+i*8, getValue('modifier-shields-value-'+i));
+		}
+	},
+
+	/* ---------- 批量选择 / 删除 ---------- */
+	_getSelectedItemIndexes:function(cat){
+		cat=cat || currentTab;
+		var container=document.getElementById('container-'+cat);
+		if(!container)
+			return [];
+		var indexes=[];
+		var rows=container.querySelectorAll('.row-items');
+		for(var i=0; i<rows.length; i++){
+			var checkbox=rows[i].querySelector('input.row-select');
+			var nameEl=rows[i].querySelector('.item-name');
+			if(checkbox && checkbox.checked && nameEl)
+				indexes.push(parseInt(nameEl.id.replace('item-name','')));
+		}
+		return indexes;
+	},
+	onRowSelectChange:function(){
+		var container=document.getElementById('container-'+currentTab);
+		var count=0;
+		if(container){
+			var rows=container.querySelectorAll('.row-items');
+			for(var i=0; i<rows.length; i++){
+				var checkbox=rows[i].querySelector('input.row-select');
+				if(checkbox && checkbox.checked){
+					count++;
+					if(rows[i].className.indexOf('selected')===-1)
+						rows[i].className+=' selected';
+				}else{
+					rows[i].className=rows[i].className.replace(' selected','');
+				}
+			}
+		}
+
+		var itemCount=0;
+		if(container)
+			itemCount=container.querySelectorAll('.row-items').length;
+
+		/* 列表为空时不显示「全选」标题栏 */
+		var headerRow=document.querySelector('#tab-'+currentTab+' .row-items-header');
+		if(headerRow)
+			headerRow.style.display=(itemCount===0)? 'none':'';
+
+		/* 全选按钮：列表为空时隐藏，全部勾选时显示「取消全选」 */
+		var selectAllButton=document.getElementById('select-all-button');
+		if(selectAllButton){
+			var allSelected=(itemCount>0 && count===itemCount);
+			selectAllButton.style.display=(itemCount===0)? 'none':'inline-block';
+			selectAllButton.innerText=allSelected? _('取消全选') : _('全选');
+		}
+
+		var button=document.getElementById('batch-delete-button');
+		if(button){
+			if(itemCount===0){
+				button.style.display='none';
+			}else{
+				button.style.display='inline-block';
+				button.disabled=(count===0);
+				button.innerText=(count>0)? _('删除所选')+' ('+count+')' : _('删除所选');
+			}
+		}
+
+		/* 数量类列表：有物品显示「最大化数量」，未勾选时禁用 */
+		var maximizeButton=document.getElementById('batch-maximize-button');
+		if(maximizeButton){
+			var isQuantityTab=(['materials','food','other'].indexOf(currentTab)!==-1);
+			if(!isQuantityTab || itemCount===0){
+				maximizeButton.style.display='none';
+				maximizeButton.disabled=true;
+			}else{
+				maximizeButton.style.display='inline-block';
+				maximizeButton.disabled=(count===0);
+			}
+		}
+
+		/* 防具列表：有物品显示「升级全部」，未勾选时禁用 */
+		var upgradeButton=document.getElementById('upgrade-armor-button');
+		if(upgradeButton){
+			if(currentTab!=='clothes' || itemCount===0){
+				upgradeButton.style.display='none';
+				upgradeButton.disabled=true;
+			}else{
+				upgradeButton.style.display='inline-block';
+				upgradeButton.disabled=(count===0);
+			}
+		}
+
+		/* 耐久度按钮：列表为空隐藏，有物品但未勾选时禁用 */
+		var isEquipmentTab=(['weapons','bows','shields'].indexOf(currentTab)!==-1);
+		['repair-durability-button','default-durability-button','maximize-durability-button'].forEach(function(id){
+			var durabilityButton=document.getElementById(id);
+			if(!durabilityButton)
+				return;
+			if(!isEquipmentTab || itemCount===0){
+				durabilityButton.style.display='none';
+				durabilityButton.disabled=true;
+			}else{
+				durabilityButton.style.display='inline-block';
+				durabilityButton.disabled=(count===0);
+			}
+		});
+
+		/* 全选框与行内勾选保持同步：列表为空或未全选时取消勾选 */
+		var selectAllCheckbox=document.querySelector('#tab-'+currentTab+' .select-all-items');
+		if(selectAllCheckbox)
+			selectAllCheckbox.checked=(itemCount>0 && count===itemCount);
+	},
+	selectAllItems:function(checked){
+		var container=document.getElementById('container-'+currentTab);
+		if(!container)
+			return;
+		var rows=container.querySelectorAll('.row-items');
+		for(var i=0; i<rows.length; i++){
+			var checkbox=rows[i].querySelector('input.row-select');
+			if(checkbox)
+				checkbox.checked=!!checked;
+		}
+		this.onRowSelectChange();
+	},
+	/* 重新载入列表后恢复之前的勾选状态 */
+	_restoreItemSelection:function(indexes){
+		var container=document.getElementById('container-'+currentTab);
+		if(!container)
+			return;
+		var rows=container.querySelectorAll('.row-items');
+		for(var i=0; i<rows.length; i++){
+			var checkbox=rows[i].querySelector('input.row-select');
+			var nameEl=rows[i].querySelector('.item-name');
+			if(checkbox && nameEl)
+				checkbox.checked=(indexes.indexOf(parseInt(nameEl.id.replace('item-name','')))!==-1);
+		}
+		this.onRowSelectChange();
+	},
+	/* 全选按钮：已全选时再次点击取消全选 */
+	toggleSelectAllItems:function(){
+		var container=document.getElementById('container-'+currentTab);
+		if(!container)
+			return;
+		var rows=container.querySelectorAll('.row-items');
+		var allSelected=(rows.length>0);
+		for(var i=0; i<rows.length; i++){
+			var checkbox=rows[i].querySelector('input.row-select');
+			if(checkbox && !checkbox.checked){
+				allSelected=false;
+				break;
+			}
+		}
+		this.selectAllItems(!allSelected);
+	},
+	/* 一键把所选物品的数量拉满 */
+	maximizeSelectedQuantities:function(){
+		var container=document.getElementById('container-'+currentTab);
+		if(!container)
+			return;
+		var rows=container.querySelectorAll('.row-items');
+		var count=0;
+		for(var i=0; i<rows.length; i++){
+			var checkbox=rows[i].querySelector('input.row-select');
+			if(!checkbox || !checkbox.checked)
+				continue;
+
+			/* 唯一样式的物品（希卡之石等）不修改数量 */
+			var nameEl=rows[i].querySelector('.item-name');
+			if(nameEl){
+				var itemId=this._loadItemName(parseInt(nameEl.id.replace('item-name','')));
+				if(currentTab==='other' && BOTW_STACKABLE_KEY_ITEMS.indexOf(itemId)===-1)
+					continue;
+			}
+
+			var input=rows[i].querySelector('input[id^="number-item"]');
+			if(input && typeof input.maxValue==='number' && String(input.value)!==String(input.maxValue)){
+				input.value=input.maxValue;
+				count++;
+			}
+		}
+		if(count)
+			this.showToast(_('已最大化 ')+count+_(' 件物品的数量'));
+		else
+			this.showToast(_('所选物品没有数量可修改'));
+	},
+	/* 重要物品唯一性：英雄技能整组、其它不可叠加的重要物品，已存在时视为冲突 */
+	_isKeyItemConflict:function(itemId){
+		var championSkill=this._getChampionSkill(itemId);
+		if(championSkill)
+			return this._existsChampionSkill(championSkill);
+		if(!this._isUniqueKeyItem(itemId))
+			return false;
+		return this._existsKeyItem(itemId);
+	},
+	/* 是否为唯一（不可重复添加）的重要物品 */
+	_isUniqueKeyItem:function(itemId){
+		return this._getItemCategory(itemId)==='other' && BOTW_STACKABLE_KEY_ITEMS.indexOf(itemId)===-1;
+	},
+	/* 该重要物品是否已存在于列表中 */
+	_existsKeyItem:function(itemId){
+		var container=document.getElementById('container-other');
+		if(!container)
+			return false;
+		var rows=container.querySelectorAll('.row-items');
+		for(var i=0; i<rows.length; i++){
+			var nameEl=rows[i].querySelector('.item-name');
+			if(!nameEl)
+				continue;
+			var itemIndex=parseInt(nameEl.id.replace('item-name',''));
+			if(this._loadItemName(itemIndex)===itemId)
+				return true;
+		}
+		return false;
+	},
+	/* 返回物品所属的英雄技能组（原版/加强版），不是英雄技能则返回 null */
+	_getChampionSkill:function(itemId){
+		for(var i=0; i<BOTW_CHAMPION_SKILLS.length; i++){
+			if(BOTW_CHAMPION_SKILLS[i].normal===itemId || BOTW_CHAMPION_SKILLS[i].plus===itemId)
+				return BOTW_CHAMPION_SKILLS[i];
+		}
+		return null;
+	},
+	/* 该技能组是否已存在于重要物品列表（可跳过指定物品序号） */
+	_existsChampionSkill:function(group, skipItemIndex){
+		var container=document.getElementById('container-other');
+		if(!container)
+			return false;
+		var rows=container.querySelectorAll('.row-items');
+		for(var i=0; i<rows.length; i++){
+			var nameEl=rows[i].querySelector('.item-name');
+			if(!nameEl)
+				continue;
+			var itemIndex=parseInt(nameEl.id.replace('item-name',''));
+			if(typeof skipItemIndex==='number' && itemIndex===skipItemIndex)
+				continue;
+			var itemId=this._loadItemName(itemIndex);
+			if(itemId===group.normal || itemId===group.plus)
+				return true;
+		}
+		return false;
+	},
+	/* 在当前分类的下拉列表中前进一项（到末尾后回到第一项） */
+	_advanceItemSelect:function(){
+		var options=this.selectItem.options;
+		var optGroup=this.selectItem.categories[currentTab];
+		var groupStart=-1, groupEnd=-1;
+		for(var i=0; i<options.length; i++){
+			if(options[i].parentElement===optGroup){
+				if(groupStart===-1)
+					groupStart=i;
+				groupEnd=i;
+			}
+		}
+		if(groupStart===-1)
+			return this.selectItem.value;
+
+		var groupSize=groupEnd-groupStart+1;
+		var offset=(this.selectItem.selectedIndex-groupStart+1)%groupSize;
+		if(offset<0)
+			offset+=groupSize;
+		this.selectItem.value=options[groupStart+offset].value;
+		return this.selectItem.value;
+	},
+	/* 英雄技能行内按钮：原版与加强版互相切换 */
+	toggleChampionSkill:function(i){
+		this._flushToBuffer();
+
+		var currentId=this._loadItemName(i);
+		var group=this._getChampionSkill(currentId);
+		if(!group)
+			return;
+		var targetId=(currentId===group.plus)? group.normal : group.plus;
+		/* 目标版本已存在时不再重复写入 */
+		if(this._existsChampionSkill(group, i))
+			return;
+
+		var selectedIndexes=this._getSelectedItemIndexes('other');
+		this._writeItemName(i, targetId);
+		this.load();
+		showTab('other');
+		this._restoreItemSelection(selectedIndexes);
+		this.showToast(targetId===group.plus ? (_('已升级 ')+1+_(' 个英雄技能')) : (_('已降级 ')+1+_(' 个英雄技能')));
+	},
+	/* 右下角提示 */
+	showToast:function(msg){
+		var container=document.getElementById('toasts-container');
+		if(!container){
+			container=document.createElement('div');
+			container.id='toasts-container';
+			document.body.appendChild(container);
+		}
+		var toast=document.createElement('div');
+		toast.className='toast';
+		toast.innerHTML=msg;
+		container.appendChild(toast);
+		window.setTimeout(function(){
+			if(toast.parentElement)
+				toast.parentElement.removeChild(toast);
+		}, 3000);
+	},
+	/* 同名防具按 ★ 数量分组，返回「任意等级 → 最高等级」的物品 ID 映射 */
+	_buildArmorUpgradeMap:function(){
+		var groups={};
+		BOTW_Data.Translations.forEach(function(group){
+			if(group.id!=='clothes')
+				return;
+			Object.keys(group.items).forEach(function(itemId){
+				var name=group.items[itemId].replace(/\(v[\d.]+\)\s*$/,'').trim();
+				var stars=(name.match(/★/g) || []).length;
+				var base=name.replace(/★/g,'').replace(/\s+/g,'');
+				if(!groups[base])
+					groups[base]=[];
+				groups[base].push({id:itemId, stars:stars});
+			});
+		});
+
+		var map={};
+		Object.keys(groups).forEach(function(base){
+			var list=groups[base].sort(function(a, b){ return a.stars-b.stars; });
+			/* 只有一个等级（本身无法升级）的防具不参与升级 */
+			if(list.length<2)
+				return;
+			var top=list[list.length-1].id;
+			for(var i=0; i<list.length; i++)
+				if(list[i].id!==top)
+					map[list[i].id]=top;
+		});
+		return map;
+	},
+	/* 一键升级所选的防具（★ 等级 +1） */
+	upgradeSelectedClothes:function(){
+		var indexes=this._getSelectedItemIndexes('clothes');
+		if(!indexes.length)
+			return;
+
+		var map=this._buildArmorUpgradeMap();
+		this._flushToBuffer();
+
+		var changed=0;
+		for(var i=0; i<indexes.length; i++){
+			var currentId=this._loadItemName(indexes[i]);
+			var nextId=map[currentId];
+			if(nextId && nextId!==currentId){
+				this._writeItemName(indexes[i], nextId);
+				changed++;
+			}
+		}
+
+		var tab=currentTab;
+		this.load();
+		showTab(tab);
+		this._restoreItemSelection(indexes);
+		this.showToast(_('已升级 ')+changed+_(' 件防具'));
+	},
+	deleteSelected:function(){
+		var indexes=this._getSelectedItemIndexes();
+		if(!indexes.length)
+			return;
+
+		var self=this;
+		MarcDialogs.confirm(_('确定删除所选的 ')+indexes.length+_(' 件物品吗？'), function(){
+			self._flushToBuffer();
+
+			var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
+
+			/* 读取附加属性（按分类内的顺序） */
+			var modifiers={weapons:[], bows:[], shields:[]};
+			['weapons','bows','shields'].forEach(function(cat){
+				var container=document.getElementById('container-'+cat);
+				if(!container)
+					return;
+				var rows=container.querySelectorAll('.row-items');
+				for(var p=0; p<rows.length; p++){
+					var key=flagKeys[cat];
+					modifiers[cat].push({
+						flag:tempFile.readU32(self.Offsets['FLAGS_'+key]+p*8),
+						value:tempFile.readU32(self.Offsets['FLAGSV_'+key]+p*8)
+					});
+				}
+			});
+
+			/* 收集物品（含附加属性） */
+			var items=[], counters={weapons:0, bows:0, shields:0};
+			for(var i=0; i<self.Constants.MAX_ITEMS; i++){
+				var name=self._loadItemName(i);
+				if(name==='')
+					break;
+				var item={
+					name:name,
+					quantity:tempFile.readU32(self._getItemQuantityOffset(i))
+				};
+				var cat=self._getItemCategory(name);
+				if(modifiers[cat] && modifiers[cat][counters[cat]]){
+					item.flag=modifiers[cat][counters[cat]].flag;
+					item.flagValue=modifiers[cat][counters[cat]].value;
+				}
+				if(counters[cat]!==undefined)
+					counters[cat]++;
+				items.push(item);
+			}
+
+			var remaining=[];
+			for(var i=0; i<items.length; i++){
+				if(indexes.indexOf(i)===-1)
+					remaining.push(items[i]);
+			}
+
+			/* 清空 */
+			for(var i=0; i<self.Constants.MAX_ITEMS; i++){
+				self._writeItemName(i, '');
+				tempFile.writeU32(self._getItemQuantityOffset(i), 0);
+			}
+			['weapons','bows','shields'].forEach(function(cat){
+				var key=flagKeys[cat];
+				for(var p=0; p<self.Constants.MAX_ITEMS; p++){
+					tempFile.writeU32(self.Offsets['FLAGS_'+key]+p*8, 0);
+					tempFile.writeU32(self.Offsets['FLAGSV_'+key]+p*8, 0);
+				}
+			});
+
+			/* 写回剩余物品 */
+			var positions={weapons:0, bows:0, shields:0};
+			for(var i=0; i<remaining.length; i++){
+				var item=remaining[i];
+				self._writeItemName(i, item.name);
+				tempFile.writeU32(self._getItemQuantityOffset(i), item.quantity);
+
+				var cat=self._getItemCategory(item.name);
+				if(item.flag!==undefined && positions[cat]!==undefined){
+					var key=flagKeys[cat];
+					var p=positions[cat]++;
+					tempFile.writeU32(self.Offsets['FLAGS_'+key]+p*8, item.flag);
+					tempFile.writeU32(self.Offsets['FLAGSV_'+key]+p*8, item.flagValue);
+				}
+			}
+
+			var tab=currentTab;
+			MarcDialogs.close();
+			self.load();
+			showTab(tab);
+		});
+	},
+
+	/* ---------- 每行独立管理 ---------- */
+	_closeRowMenus:function(){
+		var menus=document.querySelectorAll('.row-actions-menu.open');
+		for(var i=0; i<menus.length; i++)
+			menus[i].className=menus[i].className.replace(' open','');
+	},
+	toggleRowMenu:function(evt, i){
+		if(evt)
+			evt.stopPropagation();
+		var menu=document.getElementById('row-actions-menu'+i);
+		if(!menu)
+			return;
+		var isOpen=menu.className.indexOf('open')!==-1;
+		this._closeRowMenus();
+		if(!isOpen)
+			menu.className+=' open';
+	},
+	_restoreRowValues:function(i){
+		var rowEl=this._getItemRowElement(i);
+		if(!rowEl)
+			return;
+		var durability=rowEl.querySelector('input[id^="number-item"]');
+		if(durability)
+			durability.value=this._getDefaultDurability(this._loadItemName(i));
+		var modifierValue=rowEl.querySelector('input[id^="number-modifier-"]');
+		if(modifierValue)
+			modifierValue.value=0;
+	},
+	restoreItemDurability:function(i){
+		this._closeRowMenus();
+		this._restoreRowValues(i);
+	},
+	setInfiniteDurability:function(i){
+		this._closeRowMenus();
+		var itemNameId=this._loadItemName(i);
+		var cat=this._getItemCategory(itemNameId);
+		if(cat!=='weapons' && cat!=='bows' && cat!=='shields')
+			return;
+		var rowEl=this._getItemRowElement(i);
+		if(!rowEl)
+			return;
+
+		var container=document.getElementById('container-'+cat);
+		var position=Array.prototype.indexOf.call(container.children, rowEl);
+		var modifierSelect=document.getElementById('select-modifier-'+cat+'-'+position);
+		var modifierValue=rowEl.querySelector('input[id^="number-modifier-"]');
+		var durability=rowEl.querySelector('input[id^="number-item"]');
+
+		/* 耐久力提升 ★ + 极大数值，等价于无限耐久 */
+		if(modifierSelect)
+			modifierSelect.value=0x80000002;
+		if(modifierValue)
+			modifierValue.value=2100000000;
+		if(durability && typeof durability.maxValue==='number')
+			durability.value=durability.maxValue;
+	},
+	deleteItem:function(i){
+		this._closeRowMenus();
+		var self=this;
+		MarcDialogs.confirm(_('确定删除这件物品吗？'), function(){
+			self._flushToBuffer();
+
+			var total=0;
+			while(total<self.Constants.MAX_ITEMS && self._loadItemName(total)!=='')
+				total++;
+			if(total===0){
+				MarcDialogs.close();
+				return;
+			}
+
+			/* 后面的物品依次前移，避免存档出现空位 */
+			for(var j=i; j<total-1; j++){
+				self._writeItemName(j, self._loadItemName(j+1));
+				tempFile.writeU32(self._getItemQuantityOffset(j), tempFile.readU32(self._getItemQuantityOffset(j+1)));
+			}
+			var removedName=self._loadItemName(i);
+			var removedCat=self._getItemCategory(removedName);
+			var flagKey={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'}[removedCat];
+			var rowEl=self._getItemRowElement(i);
+			if(flagKey && rowEl){
+				var container=document.getElementById('container-'+removedCat);
+				var position=Array.prototype.indexOf.call(container.children, rowEl);
+				var count=container.childElementCount;
+				for(var j=position; j<count-1; j++){
+					tempFile.writeU32(self.Offsets['FLAGS_'+flagKey]+j*8, tempFile.readU32(self.Offsets['FLAGS_'+flagKey]+(j+1)*8));
+					tempFile.writeU32(self.Offsets['FLAGSV_'+flagKey]+j*8, tempFile.readU32(self.Offsets['FLAGSV_'+flagKey]+(j+1)*8));
+				}
+				tempFile.writeU32(self.Offsets['FLAGS_'+flagKey]+(count-1)*8, 0);
+				tempFile.writeU32(self.Offsets['FLAGSV_'+flagKey]+(count-1)*8, 0);
+			}
+
+			self._writeItemName(total-1, '');
+			tempFile.writeU32(self._getItemQuantityOffset(total-1), 0);
+
+			var tab=currentTab;
+			MarcDialogs.close();
+			self.load();
+			showTab(tab);
+		});
+	}
+}
+
+
+
+
+
+/* TABS */
+var availableTabs=['home','weapons','bows','shields','clothes','materials','food','other','horses','master'];
+
+
+var currentTab;
+var lastAddedItemIndex={};
+function showTab(newTab){
+	currentTab=newTab;
+	for(var i=0; i<availableTabs.length; i++){
+		document.getElementById('tab-button-'+availableTabs[i]).className=currentTab===availableTabs[i]?'tab-button active':'tab-button';
+		document.getElementById('tab-'+availableTabs[i]).style.display=currentTab===availableTabs[i]?'block':'none';
+	}
+	
+	document.getElementById('add-item-button').style.display=(newTab==='home' || newTab==='horses' || newTab==='master')? 'none':'block';
+
+	var repairButton=document.getElementById('repair-durability-button');
+	if(repairButton)
+		repairButton.style.display=(newTab==='weapons' || newTab==='bows' || newTab==='shields')? 'inline-block':'none';
+
+	var maximizeDurabilityButton=document.getElementById('maximize-durability-button');
+	if(maximizeDurabilityButton)
+		maximizeDurabilityButton.style.display=(newTab==='weapons' || newTab==='bows' || newTab==='shields')? 'inline-block':'none';
+
+	if(SavegameEditor.onRowSelectChange)
+		SavegameEditor.onRowSelectChange();
+
+	if(newTab==='master'){
+		if(BOTWMasterEditor.isLoaded())
+			BOTWMasterEditor.refreshResults();
+		else
+			BOTWMasterEditor.loadHashes();
+	}
+}
+
+
+
+/*
+function setValueByHash(hash, val){
+	var offset=SavegameEditor._searchHash(hash);
+	if(offset){
+		if(val.length && val.length===3){
+			SavegameEditor._writeValue(offset, val[0]);
+			SavegameEditor._writeValue(offset, val[1], 1);
+			SavegameEditor._writeValue(offset, val[2], 2);
+		}else if(typeof val==='string'){
+			SavegameEditor._writeString64(offset, val);
+		}else{
+			SavegameEditor._writeValue(offset, val);
+		}
+	}else{
+		alert('invalid hash '+SavegameEditor._toHexInt(hash));
+	}
+}*/
+
+function setBooleans(hashTable, counterElement){
+	var counter=0;
+	for(var i=0;i<hashTable.length; i++){
+		var offset=SavegameEditor._searchHash(hashTable[i]);
+		if(offset && !tempFile.readU32(offset+4)){
+			tempFile.writeU32(offset+4, 1);
+			counter++;
+		}
+	}
+
+	if(counterElement)
+		setValue(counterElement, parseInt(getValue(counterElement))+counter);
+	return counter;
+}
+
+/* 统计布尔型标记中已完成的条目数 */
+function countBooleans(hashTable){
+	var count=0;
+	for(var i=0;i<hashTable.length; i++){
+		var offset=SavegameEditor._searchHash(hashTable[i]);
+		if(typeof offset==='number' && tempFile.readU32(offset+4))
+			count++;
+	}
+	return count;
+}
+/* 统计海拉鲁图鉴：已解锁条目数 / 存档中实际存在的条目数
+   0xffffffff 表示官方照片，同样计入已解锁 */
+function countCompendiumEntries(){
+	var unlocked=0, total=0;
+	for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
+		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
+		if(typeof offset!=='number')
+			continue;
+		total++;
+		if(tempFile.readU32(offset+4)!==0)
+			unlocked++;
+	}
+	return {unlocked:unlocked, total:total};
+}
+function _setSpanText(id, text){
+	var elem=document.getElementById(id);
+	if(elem)
+		elem.innerText=text;
+}
+/* 刷新首页「完成度」与「履历」中的进度数值 */
+function updateCompletionCounts(){
+	var koroks=parseInt(getValue('koroks')) || 0;
+	var hinox=parseInt(getValue('defeated-hinox')) || 0;
+	var talus=parseInt(getValue('defeated-talus')) || 0;
+	var molduga=parseInt(getValue('defeated-molduga')) || 0;
+	var locations=countBooleans(BOTW_Data.LOCATIONS);
+	var compendium=countCompendiumEntries();
+
+	_setSpanText('count-koroks', koroks+'/'+BOTW_Data.KOROKS.length);
+	_setSpanText('count-hinox', hinox+'/'+BOTW_Data.DEFEATED_HINOX.length);
+	_setSpanText('count-talus', talus+'/'+BOTW_Data.DEFEATED_TALUS.length);
+	_setSpanText('count-molduga', molduga+'/'+BOTW_Data.DEFEATED_MOLDUGA.length);
+	_setSpanText('count-locations', locations+'/'+BOTW_Data.LOCATIONS.length);
+	_setSpanText('count-compendium', compendium.unlocked+'/'+compendium.total);
+	_setSpanText('count-map-pins', (typeof mapPinCount==='number'? mapPinCount:0)+'/'+MAX_MAP_PINS);
+
+	/* 履历：难度评分 + 击败统计（王国之泪的履历积分在旷野之息中对应难度评分） */
+	_setSpanText('history-score', BOTWScoreCalculator.calculate());
+	_setSpanText('history-enemies', hinox+talus+molduga);
+	_setSpanText('history-compendium', compendium.unlocked+'/'+compendium.total);
+	_setSpanText('history-locations', locations+'/'+BOTW_Data.LOCATIONS.length);
+}
+
+/* 清除布尔型标记（写 0 表示恢复为未完成状态） */
+function clearBooleans(hashTable){
+	var count=0;
+	for(var i=0;i<hashTable.length; i++){
+		var offset=SavegameEditor._searchHash(hashTable[i]);
+		if(typeof offset==='number' && tempFile.readU32(offset+4)){
+			tempFile.writeU32(offset+4, 0);
+			count++;
+		}
+	}
+	return count;
+}
+/* 清除克洛格的果实进度：果实数量、克洛格标记一起归零 */
+function clearKoroks(){
+	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
+		var cleared=clearBooleans(BOTW_Data.KOROKS);
+		var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
+		if(typeof offset==='number')
+			tempFile.writeU32(offset+4, 0);
+		setValue('koroks', 0);
+		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个克洛格的果实'));
+		updateCompletionCounts();
+	});
+}
+/* 清除讨伐记录：标记与计数器一起归零 */
+function _clearDefeated(hashTable, counterId, label){
+	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
+		var cleared=clearBooleans(hashTable);
+		setValue(counterId, 0);
+		MarcDialogs.alert(_('已清除 ')+cleared+_(label));
+		updateCompletionCounts();
+	});
+}
+function clearDefeatedHinox(){
+	_clearDefeated(BOTW_Data.DEFEATED_HINOX, 'defeated-hinox', ' 只西诺克斯');
+}
+function clearDefeatedTalus(){
+	_clearDefeated(BOTW_Data.DEFEATED_TALUS, 'defeated-talus', ' 只岩石巨人');
+}
+function clearDefeatedMolduga(){
+	_clearDefeated(BOTW_Data.DEFEATED_MOLDUGA, 'defeated-molduga', ' 只莫尔德拉吉克');
+}
+/* 清除已探索地点 */
+function clearLocations(){
+	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
+		var cleared=clearBooleans(BOTW_Data.LOCATIONS);
+		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个已探索地点'));
+		updateCompletionCounts();
+	});
+}
+/* 清除海拉鲁图鉴：所有条目写入 0 表示未登记 */
+function clearCompendium(){
+	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
+		var cleared=0;
+		for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
+			var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
+			if(typeof offset!=='number')
+				continue;
+			if(tempFile.readU32(offset+4)!==0){
+				tempFile.writeU32(offset+4, 0);
+				cleared++;
+			}
+		}
+		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个图鉴条目'));
+		updateCompletionCounts();
+	});
+}
+
+function unlockKoroks(){
+	var unlockedKoroks=setBooleans(BOTW_Data.KOROKS,'koroks');
+	var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
+	tempFile.writeU32(offset+4, 1);
+
+	//search korok seeds in inventory
+	for(var i=0; i<SavegameEditor.Constants.MAX_ITEMS; i++){
+		if(SavegameEditor._loadItemName(i)==='Obj_KorokNuts'){
+			setValue('item'+i, parseInt(getValue('item'+i))+unlockedKoroks);
+			break;
+		}
+	}
+	MarcDialogs.alert(_('已添加 ')+unlockedKoroks+_(' 个克洛格的果实'));
+	updateCompletionCounts();
+}
+
+function defeatAllHinox(){
+	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_HINOX,'defeated-hinox');
+	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只西诺克斯'));
+	updateCompletionCounts();
+}
+function defeatAllTalus(){
+	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_TALUS,'defeated-talus');
+	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只岩石巨人'));
+	updateCompletionCounts();
+}
+function defeatAllMolduga(){
+	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_MOLDUGA,'defeated-molduga');
+	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只莫尔德拉吉克'));
+	updateCompletionCounts();
+}
+function visitAllLocations(){
+	var missingLocations=setBooleans(BOTW_Data.LOCATIONS);
+	MarcDialogs.alert(_('已探索 ')+missingLocations+_(' 个未知地点'));
+	updateCompletionCounts();
+}
+/* 一键解锁海拉鲁图鉴：未登记的条目写入官方照片，已拍摄的照片保持不变 */
+function unlockAllCompendium(){
+	var unlocked=0;
+	for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
+		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
+		if(typeof offset!=='number')
+			continue;
+		if(tempFile.readU32(offset+4)===0){
+			tempFile.writeU32(offset+4, 0xffffffff);
+			unlocked++;
+		}
+	}
+	if(unlocked)
+		MarcDialogs.alert(_('已解锁 ')+unlocked+_(' 个图鉴条目'));
+	else
+		MarcDialogs.alert(_('海拉鲁图鉴已全部解锁，无需修改。'));
+	updateCompletionCounts();
+}
+function setCompendiumToStock(){
+	var setToStock=0;
+	for(var i=0; i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
+		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
+		if(typeof offset === 'number'){
+			var val=tempFile.readU32(offset+4);
+			if(val && val!==0xffffffff){
+				tempFile.writeU32(offset+4, 0xffffffff);
+				setToStock++;
+			}
+		}
+	}
+	MarcDialogs.alert(_('已把 ')+setToStock+_(' 张图鉴照片恢复为官方照片。<br/>现在可以安全删除 <u>pict_book</u> 文件夹下的所有 .jpg 文件。'));
+	updateCompletionCounts();
+}
+
+var mapPinCount = 0;
+var MAX_MAP_PINS = 100;
+function loadMapPins(){
+	// Read Pin Types
+	var count = 0;
+	iterateMapPins(function(val){
+		if (val == 0xffffffff){
+			return false;
+		}
+		count++;
+		//console.log(count, val)
+		return true;
+	})
+	// to debug saved locations
+	// var i = 0;
+	// iterateMapPinLocations(function(val, offset){
+	// 	if (i % 3 == 0){
+	// 		console.log("-----")
+	// 		if (val == -100000){
+	// 			return false;
+	// 		}
+	// 	}
+	// 	i++
+	// 	console.log(val)
+	// 	return true
+	// })
+	mapPinCount = count;
+	setValue('number-map-pins', count);
+}
+
+function guessMainFieldGrid() {
+	if (getValue('pos-maptype') == "MainField")
+		setValue("pos-map",guessMainFieldGridInternal(getValue("pos-x"), getValue("pos-z")))
+}
+
+function fixDungeonCoordinates() {
+	var dungeon = getValue('pos-map')
+	if (dungeon == "RemainsFire") {
+		setValue('pos-x', 0)
+		setValue('pos-y',16.8)
+		setValue('pos-z',69.5)
+	} else if (dungeon == "RemainsWater") {
+		setValue('pos-x',47.7)
+		setValue('pos-y',6.05)
+		setValue('pos-z',6.3)
+	} else if (dungeon == "RemainsWind") {
+		setValue('pos-x',0)
+		setValue('pos-y',3.4)
+		setValue('pos-z',-77.7)
+	} else if (dungeon == "RemainsElectric") {
+		setValue('pos-x',0)
+		setValue('pos-y',71.9)
+		setValue('pos-z',3.7)
+	} else if (dungeon == "FinalTrial") {
+		setValue('pos-x',0)
+		setValue('pos-y',-0.4)
+		setValue('pos-z',64.5)
+	}
+}
+
+function guessMainFieldGridInternal(xpos, zpos) {
+	// A1 = -4974.629, -3974.629
+	// J8 =  4974.629,  3974.629
+	// X and letter part of grid: west/east
+	// Z and number part of grid: north/south
+
+	// grid also visible at https://mrcheeze.github.io/botw-object-map/
+
+	// idea: Take position fraction out of the whole grid and divide equally.
+
+	var gridvalX = Math.min(10, Math.max(1, Math.trunc((xpos + 4974.629) / 9949.258 * 10 + 1)))
+	var gridvalZ = Math.min( 8, Math.max(1, Math.trunc((zpos + 3974.629) / 7949.258 * 8  + 1)))
+
+	return String.fromCharCode(64 + gridvalX) + '-' + gridvalZ
+}
+
+function clearMapPins(){
+	// types
+	var count = 0;
+	iterateMapPins(function(val,offset){
+		if (val != 0xffffffff){
+			count++;
+			tempFile.writeU32(offset, 0xffffffff)
+		}
+		return true;
+	})
+
+	var count2 =0; 
+	var i = 0;
+	iterateMapPinLocations(function(val, offset){
+		var expect = i % 3 == 0 ? -100000 : 0;
+		i++;
+		if (val != expect){
+			count2++
+			tempFile.writeF32(offset, expect)
+		}
+		return true
+	})
+	if (count2 / 3 > count){
+		count = count2 / 3
+	}
+	mapPinCount = 0;
+	setValue('number-map-pins', 0);
+	MarcDialogs.alert(_('已移除 ')+count+_(' 个地图标记'));
+	updateCompletionCounts();
+}
+
+function iterateMapPins(f){
+	var offset = SavegameEditor.Offsets.MapApp_MapIconNo-4;
+	for (var i = 0;; i++){
+		var base = offset + (8 * i)
+		var hdr = tempFile.readU32(base)
+		var val = tempFile.readU32(base + 4)
+		//if (hdr != SavegameEditor.Constants.MAP_ICONS){
+		if (hdr != SavegameEditor.Headers.MapApp_MapIconNo){
+			break
+		}
+		if (!f(val,base+4)){
+			break
+		}
+	}
+}
+function iterateMapPinLocations(f){
+	offset = SavegameEditor.Offsets.MapApp_MapIconPos-4;
+	for (var i = 0;; i++){
+		var base = offset + (8 * i)
+		var hdr = tempFile.readU32(base)
+		var val = tempFile.readF32(base + 4)
+		if (hdr != SavegameEditor.Headers.MapApp_MapIconPos){
+			break
+		}
+		if(!f(val,base+4)){
+			break
+		}
+	}
+}
+
+function dist(px,py,pz,l){
+	// 2d seems to work better than 3d
+	return Math.sqrt((Math.pow(l[0]-px,2))+(Math.pow(l[2]-pz,2)))
+}
+
+
+
+function addToMap(data, icon){
+	var px=tempFile.readF32(SavegameEditor.Offsets.PLAYER_POSITION);
+	var py=tempFile.readF32(SavegameEditor.Offsets.PLAYER_POSITION+8);
+	var pz=tempFile.readF32(SavegameEditor.Offsets.PLAYER_POSITION+16);
+
+	var points = [];
+	for (var i = 0; i<data.length; i++){
+		var l = BOTW_Data.COORDS[data[i]]
+		if (l){
+		   points.push({H:data[i], L:l})
+		}
+	}
+	// fill closest first
+	points.sort(function(a,b){
+		aDist = dist(px,py,pz,a.L);
+		bDist = dist(px,py,pz,b.L);
+		return aDist - bDist
+	})
+	// how many pins the user asked to add (clamped to 1-MAX_MAP_PINS by setNumericRange)
+	var requested = getValue('map-pins-to-add');
+	var count = 0;
+	for (var i = 0; i<points.length && count<requested && mapPinCount<MAX_MAP_PINS; i++){
+		var pt = points[i]
+		var hash = pt.H;
+		var offset=SavegameEditor._searchHash(hash);
+		if(offset && !tempFile.readU32(offset + 4)){
+			addMapPin(icon, pt.L)
+			count++;
+			mapPinCount++;
+		}
+	}
+	setValue('number-map-pins', mapPinCount);
+	return count;
+}
+
+function alertMapPinsAdded(n, what){
+	var message = _('已在地图上添加 ')+n+_(' 个未标记的')+_(what);
+	if (mapPinCount>=MAX_MAP_PINS && n<getValue('map-pins-to-add'))
+		message += '<br/>'+_('地图标记数量已达上限 (')+MAX_MAP_PINS+_(')，请先清除地图标记。');
+	MarcDialogs.alert(message);
+}
+
+function addMapPin(icon, location){
+	// add pin to next availible location.
+	iterateMapPins(function(val,offset){
+		if (val == 0xffffffff){
+			tempFile.writeU32(offset, icon)
+			return false
+		}
+		return true;
+	})
+	var i = 0;
+	var added = false;
+	iterateMapPinLocations(function(val, offset){
+		if (i%3 != 0){
+			i++
+			return true;
+		}
+		i++
+		if (val == -100000){
+			added = true;
+			tempFile.writeF32(offset,location[0])
+			tempFile.writeF32(offset+8,location[1])
+			tempFile.writeF32(offset+16,location[2])
+			return false;
+		}
+		return true;
+	})
+}
+
+function addKoroksToMap(){
+	var n = addToMap(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
+	alertMapPinsAdded(n, '克洛格的果实');
+}
+
+function addHinoxToMap(){
+	var n = addToMap(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
+	alertMapPinsAdded(n, '西诺克斯');
+}
+
+function addTalusToMap(){
+	var n = addToMap(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
+	alertMapPinsAdded(n, '岩石巨人');
+}
+
+function addMoldugaToMap(){
+	var n = addToMap(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
+	alertMapPinsAdded(n, '莫尔德拉吉克');
+}
+
+function addLocationsToMap(){
+	var n = addToMap(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	alertMapPinsAdded(n, '地点');
+}
+
+
+/* MarcTooltips.js v20200216 - Marc Robledo 2014-2020 - http://www.marcrobledo.com/license */
+var MarcTooltips=function(){var n=/MSIE 8/.test(navigator.userAgent);function d(t,e,o){n?t.attachEvent("on"+e,o):t.addEventListener(e,o,!1)}function u(t){void 0!==t.stopPropagation?t.stopPropagation():t.cancelBubble=!0}function g(t){if(/^#[0-9a-zA-Z_\-]+$/.test(t))return[document.getElementById(t.replace("#",""))];var e=document.querySelectorAll(t);if(n){for(var o=[],i=0;i<e.length;i++)o.push(e[i]);return o}return Array.prototype.slice.call(e)}var h=function(t,e,o){t.className=t.className.replace(/position-\w+/,"position-"+e.position).replace(/align-\w+/,"align-"+e.align);var i=(window.pageXOffset||document.documentElement.scrollLeft)-(document.documentElement.clientLeft||0),n=(window.pageYOffset||document.documentElement.scrollTop)-(document.documentElement.clientTop||0);e.fixed&&(n=i=0);var l=t.attachedTo.getBoundingClientRect().left,a=t.attachedTo.getBoundingClientRect().top,s=t.attachedTo.offsetWidth,p=t.attachedTo.offsetHeight;if("up"===e.position?t.style.top=parseInt(a+n-t.offsetHeight)+"px":"down"===e.position?t.style.top=parseInt(a+n+p)+"px":"top"===e.align?t.style.top=parseInt(a+n)+"px":"bottom"===e.align?t.style.top=parseInt(a+n-(t.offsetHeight-p))+"px":t.style.top=parseInt(a+n-parseInt((t.offsetHeight-p)/2))+"px","up"===e.position||"down"===e.position?"left"===e.align?t.style.left=parseInt(l+i)+"px":"right"===e.align?t.style.left=parseInt(l+i-(t.offsetWidth-s))+"px":t.style.left=parseInt(l+i-parseInt((t.offsetWidth-s)/2))+"px":"left"===e.position?t.style.left=parseInt(l+i-t.offsetWidth)+"px":"right"===e.position&&(t.style.left=parseInt(l+i+s)+"px"),o){var r={position:e.position,align:e.align,fixed:e.fixed},c=parseInt(t.style.left.replace("px","")),f=parseInt(t.style.top.replace("px","")),d=c+t.offsetWidth,u=f+t.offsetHeight,g=(i=window.scrollX,n=window.scrollY,Math.max(document.documentElement.clientWidth,window.innerWidth||0)),m=Math.max(document.documentElement.clientHeight,window.innerHeight||0);"up"===e.position||"down"===e.position?(g<d?r.align="right":c<i&&(r.align="left"),f<n?r.position="down":n+m<u&&(r.position="up")):(m<u?r.align="bottom":f<n&&(r.align="top"),c<i?r.position="right":i+g<d&&(r.position="left")),h(t,r,!1)}},m={};d(window,"load",function(){d(n?document:window,"click",function(){for(key in m)/ visible$/.test(m[key].className)&&/:true:/.test(key)&&(m[key].className=m[key].className.replace(" visible",""))}),d(window,"resize",function(){for(key in m)/ visible$/.test(m[key].className)&&m[key].attachedTo&&h(m[key],m[key].tooltipInfo,!0)})});function y(t){var e=t.currentTarget||t.srcElement;e.title&&(e.setAttribute("data-tooltip",e.title),e.title=""),(e.tooltip.attachedTo=e).tooltip.innerHTML=e.getAttribute("data-tooltip"),e.tooltip.className+=" visible",h(e.tooltip,e.tooltip.tooltipInfo,!0)}function w(t){var e=t.currentTarget||t.srcElement;e.tooltip.className=e.tooltip.className.replace(" visible","")}return{add:function(t,e){var o="down",i="center",n=!1,l=!1,a=!1,s=!1,p=!1;e&&(e.position&&/^(up|down|left|right)$/i.test(e.position)&&(o=e.position.toLowerCase()),e.align&&/^(top|bottom|left|right)$/i.test(e.align)&&(("up"!==o&&"down"!==o||"left"!==e.align&&"right"!==e.align)&&("left"!==o&&"right"!==o||"top"!==e.align&&"bottom"!==e.align)||(i=e.align.toLowerCase())),l=e.clickable||e.onClick||e.onclick||!1,a=e.focusable||e.onFocus||e.onfocus||!1,s=e.fixed||e.positionFixed||!1,n=e.class||e.className||e.customClass||e.customClassName||!1,p=e.text||e.customText||!1);for(var r=function(t){if("string"==typeof t)return g(t);if(t.length){for(var e=[],o=0;o<t.length;o++)"string"==typeof t[o]?e=e.concat(g(t[o])):e.push(t[o]);return e}return[t]}(t),c=function(t,e,o,i,n){var l=t+":"+e+":"+o+":"+i;if(m[l])return m[l];var a=document.createElement("div");return a.className="tooltip position-"+t+" align-"+e,a.className+="left"===t||"right"===t?" position-horizontal":" position-vertical",i&&(a.className+=" "+i),a.style.position=n?"fixed":"absolute",a.style.zIndex="9000",a.style.top="0",a.style.left="0",a.attachedTo=null,a.tooltipInfo={position:t,align:e,fixed:n},o&&d(a,"click",u),m[l]=a,document.body.appendChild(a),a}(o,i,l||a,n,s),f=0;f<r.length;f++)p?r[f].setAttribute("data-tooltip",p):r[f].title&&r[f].setAttribute("data-tooltip",r[f].title),r[f].title="",r[f].tooltip=c,a?(d(r[f],"focus",y),d(r[f],"blur",w),d(r[f],"click",u)):l?(d(r[f],"click",y),d(r[f],"click",u)):(d(r[f],"mouseover",y),d(r[f],"mouseout",w))}}}();
+
+function onScroll(){
+	var h=document.getElementById('header-top').getBoundingClientRect().height;
+	if(window.scrollY>h){
+		document.getElementById('header').style.position='fixed';
+		document.getElementById('header').style.top='-'+h+'px';
+	}else{
+		document.getElementById('header').style.position='absolute';
+		document.getElementById('header').style.top='0px';
+	}
+}
+window.addEventListener('scroll', onScroll, false);
+
+if(typeof String.prototype.endsWith==='undefined'){
+	String.prototype.endsWith=function(search){
+        return (new RegExp(search+'$')).test(this)
+    };
+}
+if(typeof String.prototype.startsWith==='undefined'){
+	String.prototype.startsWith=function(search){
+        return (new RegExp('^'+search)).test(this)
+    };
+}
+
+
+
+
+
+
+
+
+
+
+var masterModeLoaded=false;
+function loadMasterMode(){
+	if(!masterModeLoaded){
+		var script=document.createElement('script');
+		script.type='text/javascript';
+		script.src='./zelda-botw.master.js';
+		script.onload=function(){
+			masterModeLoaded=true;
+			document.getElementById('tab-button-master').disabled=false;
+			//BOTWMasterEditor.prepare();
+		};
+		document.getElementsByTagName('head')[0].appendChild(script);
+	}
+}
+
+
+/* 界面语言：公共库动态生成的界面元素与弹窗文案 */
+function applySharedLibraryStrings(){
+	var dragMessage=document.getElementById('dragzone-message');
+	if(dragMessage)
+		dragMessage.innerHTML='<button class="close" onclick="document.getElementById(\'file-load\').click()"><i class="icon disk"></i> '+_('浏览')+' '+getSavegameAllNames()+'</button> '+_('或将文件拖到这里');
+
+	var demoMessage=document.getElementById('demo');
+	if(demoMessage)
+		demoMessage.innerHTML=_('想试试看吗？')+'<u>'+_('使用示例存档')+'</u>';
+
+	var warningDialog=document.getElementById('dialog-warning');
+	if(warningDialog){
+		if(warningDialog.firstChild && warningDialog.firstChild.nodeType===3)
+			warningDialog.firstChild.nodeValue=_('本工具使用风险自负。使用即表示你需自行承担任何数据丢失的责任。');
+		var understandButton=warningDialog.getElementsByTagName('button')[0];
+		if(understandButton)
+			understandButton.innerHTML=_('我明白了');
+	}
+}
+
+window.addEventListener('load', function(){
+	applySharedLibraryStrings();
+
+	/* 点击页面其它位置时收起行内操作菜单 */
+	document.addEventListener('click', function(){
+		if(typeof SavegameEditor!=='undefined' && SavegameEditor._closeRowMenus)
+			SavegameEditor._closeRowMenus();
+	}, false);
+
+	/* 公共库提示文字跟随当前语言 */
+	if(typeof MarcDialogs!=='undefined'){
+		var _alert=MarcDialogs.alert, _confirm=MarcDialogs.confirm;
+		MarcDialogs.alert=function(msg){
+			var result=_alert.call(MarcDialogs, _(msg));
+
+			/* 弹窗按钮文字跟随当前语言 */
+			var dialog=document.getElementById('dialog-quick-alert');
+			if(dialog){
+				var button=dialog.querySelector('.buttons button');
+				if(button)
+					button.innerHTML=_('接受');
+			}
+			return result;
+		};
+		MarcDialogs.confirm=function(msg, callback){
+			var result=_confirm.call(MarcDialogs, _(msg), callback);
+
+			/* 弹窗按钮文字跟随当前语言 */
+			var dialog=document.getElementById('dialog-quick-confirm');
+			if(dialog){
+				var buttons=dialog.querySelectorAll('.buttons button');
+				if(buttons[0])
+					buttons[0].innerHTML=_('接受');
+				if(buttons[1])
+					buttons[1].innerHTML=_('取消');
+			}
+			return result;
+		};
+	}
+}, false);

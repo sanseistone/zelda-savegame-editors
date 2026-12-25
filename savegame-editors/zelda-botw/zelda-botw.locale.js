@@ -1,0 +1,961 @@
+/*
+	The legend of Zelda: Breath of the wild Savegame Editor - i18n v20261224
+
+	界面语言切换（中文 / English）
+	- 静态界面文案通过中英对照词典即时替换
+	- 物品名称、附加属性、染色名称通过切换 BOTW_Data 数据源实现
+*/
+var BOTW_I18N=(function(){
+	var PAIRS=[
+[
+"名称",
+"Name"
+],
+[
+"附加属性 / 数值",
+"Modifier / Value"
+],
+[
+"附加属性",
+"Modifier"
+],
+[
+"耐久度",
+"Durability"
+],
+[
+"染色",
+"Dye"
+],
+[
+"数量",
+"Quantity"
+],
+[
+"想试试看吗？",
+"Do you want to try it out?"
+],
+[
+"使用示例存档",
+"Try an example savegame"
+],
+[
+"或将文件拖到这里",
+"or drop the file here"
+],
+[
+"浏览",
+"Browse"
+],
+[
+"我明白了",
+"I understand"
+],
+[
+"本工具使用风险自负。使用即表示你需自行承担任何数据丢失的责任。",
+"Use this tool at your own risk. By using it you accept that you are responsible for any data loss."
+],
+[
+"物品数量已达上限（",
+"Item limit reached ("
+],
+[
+"个），无法继续添加。",
+"items), cannot add more."
+],
+[
+"添加物品失败：",
+"Failed to add item:"
+],
+[
+"添加物品失败：当前分类（",
+"Failed to add item: no item available in category ("
+],
+[
+"）没有可选物品。",
+")."
+],
+[
+"附加属性数值：攻击力提升=攻击加成，耐久力提升=耐久加成，五连发=箭矢数量，其余属性可填 0",
+"Modifier value: Attack Up = attack bonus, Durability Up = durability bonus, Five-Shot Burst = arrow count, others can be 0"
+],
+[
+"此存档中没有大师摩托数据（DLC2 未解锁）",
+"No Master Cycle data in this savegame (DLC2 not unlocked)"
+],
+[
+"武器耐久度",
+"Weapon durability"
+],
+[
+"弓耐久度",
+"Bow durability"
+],
+[
+"盾牌耐久度",
+"Shield durability"
+],
+[
+"存档文件无效",
+"Invalid savegame file"
+],
+[
+"所有未保存的修改都会丢失。",
+"All changes will be lost."
+],
+[
+"已添加",
+"Added"
+],
+[
+"个克洛格的果实",
+"Korok seeds"
+],
+[
+"已击败",
+"Defeated"
+],
+[
+"只西诺克斯",
+"Hinox"
+],
+[
+"只岩石巨人",
+"Stone Talus"
+],
+[
+"只莫尔德拉吉克",
+"Molduga"
+],
+[
+"已探索",
+"Visited"
+],
+[
+"个未知地点",
+"unknown locations"
+],
+[
+"已把",
+"Restored"
+],
+[
+"张图鉴照片恢复为官方照片。",
+"compendium pictures to stock."
+],
+[
+"现在可以安全删除 <u>pict_book</u> 文件夹下的所有 .jpg 文件。",
+"You can now safely delete all .jpg files in the <u>pict_book</u> folder."
+],
+[
+"已移除",
+"Removed"
+],
+[
+"个地图标记",
+"map pins"
+],
+[
+"已在地图上添加",
+"Added"
+],
+[
+"个未标记的",
+"unmarked"
+],
+[
+"存档编辑器 &ndash; 塞尔达传说：旷野之息",
+"Savegame Editor &ndash; The legend of Zelda: Breath of the wild"
+],
+[
+"《塞尔达传说：旷野之息》存档编辑器",
+"Savegame Editor for The legend of Zelda: BOTW"
+],
+[
+"作者",
+"by"
+],
+[
+"在 GitHub 上查看",
+"See on GitHub"
+],
+[
+"赞助",
+"Donate"
+],
+[
+"主页",
+"Home"
+],
+[
+"武器",
+"Weapons"
+],
+[
+"弓箭",
+"Bows"
+],
+[
+"盾牌",
+"Shields"
+],
+[
+"防具",
+"Clothes"
+],
+[
+"材料",
+"Materials"
+],
+[
+"料理",
+"Food"
+],
+[
+"重要物品",
+"Other"
+],
+[
+"马匹",
+"Horses"
+],
+[
+"大师编辑器",
+"Master editor"
+],
+[
+"关闭文件",
+"Close file"
+],
+[
+"保存更改",
+"Save changes"
+],
+[
+"基本数值",
+"Stats"
+],
+[
+"卢比",
+"Rupees"
+],
+[
+"魔币（Mon）",
+"Mons"
+],
+[
+"乌尔波扎的愤怒·剩余次数",
+"Gerudo relic remaining uses"
+],
+[
+"达尔克尔的守护·剩余次数",
+"Goron relic remaining uses"
+],
+[
+"力巴尔的勇猛·剩余次数",
+"Rito relic remaining uses"
+],
+[
+"大师摩托",
+"Motorcycle"
+],
+[
+"游玩时长",
+"Playtime"
+],
+[
+"最大心心",
+"Max. hearts"
+],
+[
+"1 颗心",
+"1"
+],
+[
+"2 颗心",
+"2 hearts"
+],
+[
+"3 颗心",
+"3 hearts"
+],
+[
+"4 颗心",
+"4 hearts"
+],
+[
+"5 颗心",
+"5 hearts"
+],
+[
+"6 颗心",
+"6 hearts"
+],
+[
+"7 颗心",
+"7 hearts"
+],
+[
+"8 颗心",
+"8 hearts"
+],
+[
+"9 颗心",
+"9 hearts"
+],
+[
+"10 颗心",
+"10 hearts"
+],
+[
+"11 颗心",
+"11 hearts"
+],
+[
+"12 颗心",
+"12 hearts"
+],
+[
+"13 颗心",
+"13 hearts"
+],
+[
+"14 颗心",
+"14 hearts"
+],
+[
+"15 颗心",
+"15 hearts"
+],
+[
+"16 颗心",
+"16 hearts"
+],
+[
+"17 颗心",
+"17 hearts"
+],
+[
+"18 颗心",
+"18 hearts"
+],
+[
+"19 颗心",
+"19 hearts"
+],
+[
+"20 颗心",
+"20 hearts"
+],
+[
+"21 颗心",
+"21 hearts"
+],
+[
+"22 颗心",
+"22 hearts"
+],
+[
+"23 颗心",
+"23 hearts"
+],
+[
+"24 颗心",
+"24 hearts"
+],
+[
+"25 颗心",
+"25 hearts"
+],
+[
+"26 颗心",
+"26 hearts"
+],
+[
+"27 颗心",
+"27 hearts"
+],
+[
+"28 颗心",
+"28 hearts"
+],
+[
+"29 颗心",
+"29 hearts"
+],
+[
+"30 颗心",
+"30 hearts"
+],
+[
+"最大精力",
+"Max. stamina"
+],
+[
+"1 圈",
+"1 wheel"
+],
+[
+"1 圈 + 1/5",
+"1 wheel+1/5"
+],
+[
+"1 圈 + 2/5",
+"1 wheel+2/5"
+],
+[
+"1 圈 + 3/5",
+"1 wheel+3/5"
+],
+[
+"1 圈 + 4/5",
+"1 wheel+4/5"
+],
+[
+"2 圈",
+"2 wheels"
+],
+[
+"2 圈 + 1/5",
+"2 wheels+1/5"
+],
+[
+"2 圈 + 2/5",
+"2 wheels+2/5"
+],
+[
+"2 圈 + 3/5",
+"2 wheels+3/5"
+],
+[
+"2 圈 + 4/5",
+"2 wheels+4/5"
+],
+[
+"3 圈",
+"3 wheels"
+],
+[
+"难度系数",
+"Scale score"
+],
+[
+"坐标",
+"Coordinates"
+],
+[
+"林克当前位置（XYZ）",
+"Current Link coordinates (XYZ)"
+],
+[
+"地图",
+"Map"
+],
+[
+"完成度",
+"Completionism"
+],
+[
+"克洛格的果实",
+"Korok seeds"
+],
+[
+"全部获得",
+"Get all"
+],
+[
+"在地图上标记",
+"Add pins to Map"
+],
+[
+"已击败西诺克斯",
+"Defeated Hinox"
+],
+[
+"全部击败",
+"Defeat all"
+],
+[
+"已击败岩石巨人",
+"Defeated Talus"
+],
+[
+"已击败莫尔德拉吉克",
+"Defeated Molduga"
+],
+[
+"海拉鲁图鉴",
+"Hyrule Compendium"
+],
+[
+"恢复官方照片",
+"Set to stock"
+],
+[
+"已探索地点",
+"Visited locations"
+],
+[
+"全部探索",
+"Visit all"
+],
+[
+"地图标记",
+"Map Pins"
+],
+[
+"清除",
+"Clear"
+],
+[
+"履历",
+"Records"
+],
+[
+"综合难度评分（对应履历积分）",
+"Overall difficulty score"
+],
+[
+"已击败怪物总数",
+"Total enemies defeated"
+],
+[
+"已解锁图鉴照片",
+"Compendium photos unlocked"
+],
+[
+"每次添加的标记数量（1-100，由近到远）",
+"Pins to add per click (1-100, nearest first)"
+],
+[
+"添加物品",
+"Add item"
+],
+[
+"马匹 #1",
+"Horse #1"
+],
+[
+"马匹 #2",
+"Horse #2"
+],
+[
+"马匹 #3",
+"Horse #3"
+],
+[
+"马匹 #4",
+"Horse #4"
+],
+[
+"马匹 #5",
+"Horse #5"
+],
+[
+"未驯服的马",
+"Untammed horse"
+],
+[
+"当前马匹坐标（XYZ）",
+"Current horse coordinates (XYZ)"
+],
+[
+"大师编辑器加载中…",
+"Master editor is loading..."
+],
+[
+"筛选：",
+"Filter:"
+],
+[
+"- 全部 -",
+"- All -"
+],
+[
+"显示名称标记",
+"Display flag names"
+],
+[
+"已击败敌人",
+"Defeated enemies"
+],
+[
+"物品",
+"Items"
+],
+[
+"获取标记",
+"Get flags"
+],
+[
+"克洛格",
+"Korok"
+],
+[
+"图鉴",
+"Compendium"
+],
+[
+"搜索哈希键名",
+"Search hash keys"
+],
+[
+"页：",
+"Page:"
+],
+[
+"语言",
+"Language"
+],
+[
+"中文（简体）",
+"Chinese (simplified)"
+],
+[
+"界面语言",
+"Language"
+]
+];
+
+	var EXTRA_PAIRS=[
+[
+"已把 ",
+"Restored "
+],
+[
+" 张图鉴照片恢复为官方照片。<br/>现在可以安全删除 <u>pict_book</u> 文件夹下的所有 .jpg 文件。",
+" compendium pictures to stock.<br/>You can now safely delete all .jpg files in the <u>pict_book</u> folder."
+],
+[
+"一键解锁",
+"Unlock all"
+],
+[
+"已解锁 ",
+"Unlocked "
+],
+[
+" 个图鉴条目",
+" compendium entries"
+],
+[
+"海拉鲁图鉴已全部解锁，无需修改。",
+"Hyrule compendium is already fully unlocked."
+],
+[
+"已移除 ",
+"Removed "
+],
+[
+" 个地图标记",
+" map pins"
+],
+[
+"已在地图上添加 ",
+"Added "
+],
+[
+" 个未标记的",
+" unmarked "
+],
+[
+"地图标记数量已达上限 (",
+"Map pin limit reached ("
+],
+[
+")，请先清除地图标记。",
+"), please clear map pins first."
+],
+[
+"克洛格的果实",
+"Korok seeds"
+],
+[
+"西诺克斯",
+"Hinox"
+],
+[
+"岩石巨人",
+"Stone Talus"
+],
+[
+"莫尔德拉吉克",
+"Molduga"
+],
+[
+"地点",
+"locations"
+],
+[
+"已添加 ",
+"Added "
+],
+[
+" 个克洛格的果实",
+" Korok seeds"
+],
+[
+"已击败 ",
+"Defeated "
+],
+[
+" 只西诺克斯",
+" Hinox"
+],
+[
+" 只岩石巨人",
+" Stone Talus"
+],
+[
+" 只莫尔德拉吉克",
+" Molduga"
+],
+[
+"已探索 ",
+"Visited "
+],
+[
+" 个未知地点",
+" unknown locations"
+],
+[
+"确定清除这项进度吗？",
+"Clear this progress?"
+],
+[
+"已清除 ",
+"Cleared "
+],
+[
+" 个已探索地点",
+" explored locations"
+]
+];
+	PAIRS=PAIRS.concat(EXTRA_PAIRS);
+
+	PAIRS=PAIRS.concat([
+		["修复耐久度","Restore durability"],
+		["已修复 ","Restored durability of "],
+		[" 件装备的耐久度"," equipment items"],
+		[" 件装备的耐久度为最高值"," equipment items to max durability"],
+		["当前列表没有可修复的装备","No equipment to restore in this list"],
+		["最大化耐久度","Maximize durability"],
+		["已将 ","Set "],
+		[" 件装备的耐久度和数值"," equipment items (durability & value)"],
+		[" 件装备的耐久度和数值设为最大值"," equipment items (durability & value) to max"],
+		["恢复默认耐久度","Restore default durability"],
+		[" 件装备恢复为默认耐久度"," equipment items restored to default durability"],
+		["所选装备已是默认耐久度","The selected equipment already have default durability"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["附加属性的加成数值（不是攻击力或耐久度本身）：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成","Modifier bonus value (not the attack power or durability itself): Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = number of arrows per shot; 0 means no bonus"],
+		["耐久度：装备可用的总耐久值","Durability: total durability of the equipment"],
+		["Invalid savegame file","存档文件无效"],
+		["数值：附加属性的加成值，不是攻击力或耐久度本身。攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成，4294967295 为最大值","Value: bonus value of the modifier, not the attack power or durability itself. Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = arrows per shot; 0 means no bonus, 4294967295 is the maximum"],
+		["这里填写左侧「附加属性」的加成数值，不是攻击力或耐久度本身：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；速射、狙击、投掷、盾防等属性一般填 0。0 表示无加成，4294967295 为可填写最大值","Set the bonus value for the modifier on the left (not the attack power or durability itself): Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = arrows per shot; for Quick Shot, Long Throw, Shield Guard Up etc. use 0. 0 means no bonus, 4294967295 is the maximum allowed value"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["管理","Manage"],
+		["无限耐久度","Infinite durability"],
+		["复制","Duplicate"],
+		["删除","Delete"],
+		["确定删除这件物品吗？","Delete this item?"],
+		["物品栏已满，无法复制","Inventory is full, cannot duplicate"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["删除所选","Delete selected"],
+		["全选","Select all"],
+		["取消全选","Deselect all"],
+		["确定删除所选的 ","Delete the "],
+		[" 件物品吗？"," selected items?"],
+		["接受","Accept"],
+		["取消","Cancel"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["附加属性数值：攻击力提升=攻击加成，耐久力提升=耐久加成，五连发=箭矢数量，其余属性填 0","Modifier value: Attack Up = attack bonus, Durability Up = durability bonus, five-shot burst = arrow count, other modifiers = 0"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["最大化数量","Maximize quantity"],
+		["已最大化 ","Maximized quantity of "],
+		[" 件物品的数量"," items"],
+		["所选物品没有数量可设置","Selected items have no quantity to maximize"],
+		["所选物品没有数量可修改","Selected items have no quantity to change"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["升级全部","Upgrade all"],
+		["升级","Upgrade"],
+		["升级技能","Upgrade skill"],
+		["已升级 ","Upgraded "],
+		["已降级 ","Downgraded "],
+		["降级","Downgrade"],
+		[" 个英雄技能"," champion skills"],
+		[" 件防具"," armors"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["重要物品均已存在，未添加新物品","All key items already exist, nothing was added"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["使用说明","How to use the master editor"],
+		["大师编辑器会把 game_data.sav 里的全部变量按哈希表列出来，可用上方「筛选」或「搜索」按名称定位，搜索支持正则（例如 Weapon_、^Location_）。","The master editor lists every hash variable of game_data.sav. Use the filter menu or the search box to find variables by name; regular expressions work too (e.g. Weapon_, ^Location_)."],
+		["左侧是变量名，右侧是可直接修改的值：勾选框是开关，数字框是整数或浮点数，文本框是字符串。","Left is the variable name, right is its editable value: a checkbox for booleans, a number input for integers/floats, a text input for strings."],
+		["变量较多时用底部的「页」翻页，每页 100 条。","There are 100 variables per page, use the page buttons at the bottom to browse."],
+		["修改只会写入内存中的存档，点右上角「保存更改」才会导出新的 game_data.sav。","Changes are only written to the savegame in memory; click Save changes (top right) to export the new game_data.sav."],
+		["名称带 [x] [y] [z] 的是向量或数组的分量；以 * 0x 开头的是哈希表里没有的未知变量，只能查看。","Names ending with [x] [y] [z] are vector/array components; entries starting with * 0x are unknown hashes and are read-only."],
+		["不熟悉的变量不要改，可能损坏存档，改动前请先备份存档文件。","Do not edit variables you do not understand, it may corrupt the savegame. Always keep a backup."]
+	]);
+
+	var _zh2en={}, _en2zh={};
+	for(var i=0; i<PAIRS.length; i++){
+		_zh2en[PAIRS[i][0]]=_zh2en[PAIRS[i][0]] || PAIRS[i][1];
+		_en2zh[PAIRS[i][1]]=_en2zh[PAIRS[i][1]] || PAIRS[i][0];
+	}
+
+	var _lang='zh';
+	var _dataZH=null, _dataEN=null;
+
+	function _translate(str){
+		if(!str) return str;
+		if(_lang==='en')
+			return _zh2en[str] || str;
+		return _en2zh[str] || str;
+	}
+
+	function _applyTextNodes(){
+		if(!document.body) return;
+		var walker=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+		var nodes=[], node;
+		while((node=walker.nextNode()))
+			nodes.push(node);
+		for(var i=0; i<nodes.length; i++){
+			node=nodes[i];
+			var parent=node.parentElement;
+			if(parent && /^(SCRIPT|STYLE|TEXTAREA)$/.test(parent.nodeName))
+				continue;
+			var raw=node.nodeValue, key=raw.trim();
+			if(!key) continue;
+			var translated=_translate(key);
+			if(translated!==key)
+				node.nodeValue=raw.replace(key, translated);
+		}
+	}
+
+	function _applyAttributes(){
+		if(!document.body) return;
+		var elems=document.querySelectorAll('[title],[placeholder],[alt],[data-tooltip]');
+		for(var i=0; i<elems.length; i++){
+			var attrs=['title','placeholder','alt','data-tooltip'];
+			for(var j=0; j<attrs.length; j++){
+				var value=elems[i].getAttribute(attrs[j]);
+				if(!value) continue;
+				var translated=_translate(value.trim());
+				if(translated!==value.trim())
+					elems[i].setAttribute(attrs[j], translated);
+			}
+		}
+	}
+
+	function _applyEverything(){
+		_applyTextNodes();
+		_applyAttributes();
+		if(document.title)
+			document.title=_translate(document.title);
+		if(window.applySharedLibraryStrings)
+			applySharedLibraryStrings();
+	}
+
+	function _ensureLanguageSelector(){
+		if(!document.body)
+			return;
+		if(document.getElementById('select-language')){
+			document.getElementById('select-language').value=_lang;
+			return;
+		}
+
+		var block=document.createElement('div');
+		block.id='container-language';
+		block.className='text-center';
+		block.innerHTML='<label for="select-language">'+_translate('语言')+'</label> <select id="select-language">'
+			+'<option value="zh">'+_translate('中文（简体）')+'</option>'
+			+'<option value="en">English</option>'
+			+'</select>';
+
+		var dragzone=document.getElementById('dragzone');
+		if(dragzone && dragzone.parentElement)
+			dragzone.parentElement.insertBefore(block, dragzone);
+		else
+			document.body.insertBefore(block, document.body.firstChild);
+
+		var selectEl=block.querySelector('select');
+		selectEl.value=_lang;
+		selectEl.addEventListener('change', function(){
+			BOTW_I18N.set(this.value);
+		}, false);
+	}
+
+	return{
+		get:function(){ return _lang; },
+		t:_translate,
+		apply:_applyEverything,
+		hasPair:function(str){ return !!(_zh2en[str] || _en2zh[str]); },
+		init:function(){
+			var lang='zh';
+			try{
+				lang=localStorage.getItem('botw_lang') || 'zh';
+			}catch(e){}
+			this.set(lang);
+
+			/* 启动界面（拖放上传区）随公共库动态生成，等全部加载后再放语言选择 */
+			if(document.readyState==='complete')
+				_ensureLanguageSelector();
+			else
+				window.addEventListener('load', _ensureLanguageSelector, false);
+		},
+		set:function(lang){
+			_lang=(lang==='en')?'en':'zh';
+
+			if(!_dataZH) _dataZH=window.BOTW_Data_ZH || window.BOTW_Data;
+			if(!_dataEN) _dataEN=window.BOTW_Data_EN;
+			window.BOTW_Data=(_lang==='en' && _dataEN)?_dataEN:_dataZH;
+
+			try{
+				localStorage.setItem('botw_lang', _lang);
+			}catch(e){}
+			document.documentElement.setAttribute('lang', _lang==='en'?'en':'zh-CN');
+
+			if(window.SavegameEditor && SavegameEditor.refreshLanguage)
+				SavegameEditor.refreshLanguage();
+
+			_applyEverything();
+		}
+	};
+})();
+
+function _(str){
+	return BOTW_I18N.t(str);
+}
+
+window.addEventListener('DOMContentLoaded', function(){
+	BOTW_I18N.init();
+}, false);
+
+/* 关闭存档回到载入界面时重新显示语言选择 */
+window.addEventListener('load', function(){
+	if(typeof window.closeFile==='function' && !window.__botwLanguageHooked){
+		var _closeFile=window.closeFile;
+		window.closeFile=function(){
+			_closeFile.apply(window, arguments);
+			var block=document.getElementById('container-language');
+			if(block)
+				block.style.display='';
+		};
+		window.__botwLanguageHooked=true;
+	}
+}, false);
