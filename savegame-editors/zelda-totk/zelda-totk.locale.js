@@ -65,6 +65,11 @@ var Locale=(function(ui){
 			});
 
 		_applyStartup();
+
+		/* 通知动态生成、不走 data-translate 扫描的控件（如批量下拉选项）重建文案 */
+		try{
+			document.dispatchEvent(new CustomEvent('locale-applied', {detail:{lang:langCode}}));
+		}catch(e){}
 	}
 
 	/* 公共库在页面 load 时才生成拖放区与示例存档按钮，载入完成后再应用一次启动页文案 */
@@ -98,7 +103,7 @@ var Locale=(function(ui){
 					ui.toast('Unexpected error: can\'t download locale file', 'locale');
 					_setSelectLanguageStatus(true);
 				}
-				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122535';
+				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122544';
 				document.head.appendChild(script);
 			}
 		},

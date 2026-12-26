@@ -1124,7 +1124,8 @@ SavegameEditor={
 			document.getElementById('container-'+item.category).appendChild(item._htmlRow);
 		});
 		MarcTooltips.add('#container-'+catId+' select',{position:'left'});
-		MarcTooltips.add('#container-'+catId+' input',{position:'left',align:'center'});
+		/* 勾选框没有说明文字，排除掉以免 hover 出现空白气泡 */
+		MarcTooltips.add('#container-'+catId+' input:not([type="checkbox"])',{position:'left',align:'center'});
 		if(window.TOTK_Batch)
 			TOTK_Batch.updateBar(catId);
 	},
@@ -1334,6 +1335,8 @@ SavegameEditor={
 				document.getElementById('container-'+newItem.category).appendChild(Pouch.updateItemRow(newItem));
 				if(window.TOTK_Batch)
 					TOTK_Batch.updateBar(newItem.category);
+				if(newItem.category==='horses' && typeof Horse!=='undefined' && Horse.syncTackToKeyPouch)
+					Horse.syncTackToKeyPouch(newItem, {silent:true});
 				Pouch.scrollToItem(newItem);
 			}
 		});
@@ -1354,33 +1357,70 @@ SavegameEditor={
 			$('#input-file-pouch-import').trigger('click');
 		});
 		$('#input-file-pouch-import').on('change', function(evt){
+			var inputEl=this;
+			var importFile=evt.target.files[0];
+			/* 无论成功失败都清空 value，否则再次选择同一个 JSON 不会触发 change */
+			inputEl.value='';
+			if(!importFile || !currentEditingItem)
+				return;
+			var targetCategory=currentEditingItem.category;
 			var fileReader=new FileReader();
-			fileReader.onload=function(evt){
+			fileReader.onload=function(loadEvt){
 				try{
-					var jsonObject=JSON.parse(evt.target.result);
-					var pouch=SavegameEditor.pouches[currentEditingItem.category];
+					var jsonObject=JSON.parse(loadEvt.target.result);
+					var pouch=SavegameEditor.pouches[targetCategory];
 					var pouchItems=pouch.items;
 					var index=pouchItems.indexOf(currentEditingItem);
+					if(index===-1)
+						index=pouchItems.length; /* 兜底：引用已失效时追加 */
 
-					if(Pouch.getCategoryItemStructId(currentEditingItem.category)===jsonObject.totkStruct){
-						if(currentEditingItem.category==='weapons' || currentEditingItem.category==='bows' || currentEditingItem.category==='shields'){
-							pouchItems[index]=new Equipment(currentEditingItem.category, jsonObject);
-						}else if(currentEditingItem.category==='armors'){
-							pouchItems[index]=new Armor(jsonObject);
-						}else if(currentEditingItem.category==='horses'){
-							pouchItems[index]=new Horse(jsonObject);
-						}else{
-							pouchItems[index]=new Item(currentEditingItem.category, jsonObject);
-						}
-
-						Pouch.updateItemRow(pouchItems[index]);
-						document.getElementById('container-'+currentEditingItem.category).replaceChild(pouchItems[index]._htmlRow, currentEditingItem._htmlRow);
+					if(Pouch.getCategoryItemStructId(targetCategory)!==jsonObject.totkStruct){
+						if(typeof UI!=='undefined' && UI.toast)
+							UI.toast(_('Import failed: JSON type does not match this item'), 'import-error');
+						console.warn('Import aborted: totkStruct mismatch', jsonObject.totkStruct, targetCategory);
+						return;
 					}
+
+					var newItem;
+					if(targetCategory==='weapons' || targetCategory==='bows' || targetCategory==='shields'){
+						newItem=new Equipment(targetCategory, jsonObject);
+					}else if(targetCategory==='armors'){
+						newItem=new Armor(jsonObject);
+					}else if(targetCategory==='horses'){
+						newItem=new Horse(jsonObject);
+					}else{
+						newItem=new Item(targetCategory, jsonObject);
+					}
+
+					var oldRow=currentEditingItem._htmlRow;
+					pouchItems[index]=newItem;
+					var newRow=Pouch.updateItemRow(newItem);
+					var container=document.getElementById('container-'+targetCategory);
+					if(oldRow && oldRow.parentNode===container)
+						container.replaceChild(newRow, oldRow);
+					else if(container)
+						container.appendChild(newRow);
+
+					/* 后续导出/删除等操作必须指向新对象，不能再用被替换掉的旧引用 */
+					currentEditingItem=newItem;
+					if(window.TOTK_Batch)
+						TOTK_Batch.updateBar(targetCategory);
+					/* 导入的马若带马鞍/缰绳，同样自动补旗标与关键物品 */
+					if(targetCategory==='horses' && typeof Horse!=='undefined' && Horse.syncTackToKeyPouch)
+						Horse.syncTackToKeyPouch(newItem);
+					if(typeof UI!=='undefined' && UI.toast)
+						UI.toast(_('Item imported'), 'import');
 				}catch(err){
-					console.error(err);
+					console.error('Item import failed:', err);
+					if(typeof UI!=='undefined' && UI.toast)
+						UI.toast(_('Import failed: invalid JSON'), 'import-error');
 				}
 			};
-			fileReader.readAsText(event.target.files[0]);
+			fileReader.onerror=function(){
+				if(typeof UI!=='undefined' && UI.toast)
+					UI.toast(_('Import failed: cannot read file'), 'import-error');
+			};
+			fileReader.readAsText(importFile);
 		});
 		$('#dropdown-item-button-delete').on('click', function(evt){
 			var showWarning=$('#checkbox-delete-item-warning').prop('checked');
@@ -1997,12 +2037,45 @@ var UI=(function(sge){
 		$(this).closest('dialog.modal').get(0).close();
 	};
 	var _showDropdown=function(dropdownMenu){
-		var offset=$(dropdownMenu.attachedTo).offset();
-		//offset.right=($(window).width() - (offset.left + $(trigger).outerWidth()));
+		var trigger=dropdownMenu.attachedTo;
+		var offset=$(trigger).offset();
+		var gap=8;
+		/* 先保证可见才能测量菜单高度（调用方需先 display:block；resize 时本就可见） */
+		var menuHeight=dropdownMenu.offsetHeight || dropdownMenu.scrollHeight || 0;
+		var menuWidth=dropdownMenu.offsetWidth || dropdownMenu.scrollWidth || 0;
+		var scrollY=window.pageYOffset||document.documentElement.scrollTop||0;
+		var scrollX=window.pageXOffset||document.documentElement.scrollLeft||0;
+		var triggerTopViewport=offset.top-scrollY;
+		var viewportH=window.innerHeight||document.documentElement.clientHeight;
+		var viewportW=window.innerWidth||document.documentElement.clientWidth;
+		/* 同 section 的底部工具条（sticky 吸底或停在 section 末尾）会遮挡菜单，
+		   以其顶边作为菜单下边界；它在视口外时退回视口底边 */
+		var limitBottom=viewportH;
+		try{
+			var section=trigger.closest? trigger.closest('.category-section') : null;
+			var stickyBar=section? section.querySelector('.text-center') : null;
+			if(stickyBar && stickyBar.offsetParent!==null){
+				var barRect=stickyBar.getBoundingClientRect();
+				if(barRect.bottom>0 && barRect.top<viewportH && barRect.top>triggerTopViewport)
+					limitBottom=Math.min(limitBottom, barRect.top);
+			}
+		}catch(e){}
+		var spaceBelow=limitBottom-triggerTopViewport-gap;
+		/* 下方放不下且上方放得下时向上展开 */
+		var openUp=menuHeight>0 && spaceBelow<menuHeight && (triggerTopViewport-menuHeight-gap >= 0);
+		var top=openUp? offset.top-menuHeight-gap : offset.top+gap;
+		/* 上下都放不下时，贴住可用下边界，尽量不被工具条遮住（菜单 z-index 已高于工具条） */
+		if(!openUp && menuHeight>0 && triggerTopViewport+gap+menuHeight>limitBottom){
+			var clampedViewportTop=Math.max(0, limitBottom-menuHeight);
+			top=scrollY+clampedViewportTop;
+		}
+		var left=offset.left+gap;
+		/* 右侧越界时向左收 */
+		if(left+menuWidth > scrollX+viewportW-gap)
+			left=Math.max(scrollX+gap, scrollX+viewportW-menuWidth-gap);
 		$(dropdownMenu)
-			.css('top', Math.floor(offset.top + 8)+'px')
-			//.css('right', Math.floor(offset.right)+'px')
-			.css('left', Math.floor(offset.left + 8)+'px');
+			.css('top', Math.floor(top)+'px')
+			.css('left', Math.floor(left)+'px');
 	};
 
 	return{
@@ -2056,8 +2129,9 @@ var UI=(function(sge){
 		dropdown:function(dropdownId, attachTo){
 			var dropdownMenu=document.getElementById('dropdown-'+dropdownId);
 			dropdownMenu.attachedTo=attachTo;
-			_showDropdown(dropdownMenu);
+			/* 先显示再定位，_showDropdown 才能测量真实高度做向上翻转判断 */
 			dropdownMenu.style.display='block';
+			_showDropdown(dropdownMenu);
 		},
 		toast:function(msg, id, timeoutClose){
 			var toastId='toast-'+(id || (new Date()).getTime());

@@ -7,20 +7,20 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, switch, zelda, tears of the kingdom, totk, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=6" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=11" media="all"/>
 	<script type="text/javascript" src="./lib/cash.min.js?version=1"></script>
 	<script type="text/javascript" src="./lib/murmurhash3js.min.js?version=1"></script>
 	<script type="text/javascript" src="../savegame-editor.js?version=1"></script>
-	<script type="text/javascript" src="./zelda-totk.js?version=18"></script>
-	<script type="text/javascript" src="./zelda-totk.locale.js?version=8"></script>
+	<script type="text/javascript" src="./zelda-totk.js?version=21"></script>
+	<script type="text/javascript" src="./zelda-totk.locale.js?version=11"></script>
 	<script type="text/javascript" src="./zelda-totk.variables.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=5"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=7"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.item.js?version=4"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.equipment.js?version=12"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.armor.js?version=2"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.horse.js?version=1"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.horse.js?version=2"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.autobuilder.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=23"></script>
+	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=34"></script>
 	<script defer type="text/javascript" src="./zelda-totk.completism.js?version=1"></script>
 	<script defer type="text/javascript" src="./zelda-totk.coordinates.js?version=1"></script>
 	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=1"></script>
@@ -831,7 +831,7 @@
 	<div id="tab-weapons">
 		<h3 data-translate="Weapons">Weapons</h3><div id="container-weapons"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('weapons')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add weapon">Add weapon</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('weapons')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add weapon">Add weapon</span></button>
 			<button class="btn" id="restore-decay-weapons" onclick="SavegameEditor.restoreDecayAll()" data-translate="Restore decay">Restore decay</button>
 			<button class="btn" id="restore-durability-weapons" onclick="SavegameEditor.restoreDurabilityAll('weapons')" data-translate="Restore durability">Restore durability</button>
 			<button class="btn" id="default-durability-weapons" onclick="SavegameEditor.restoreDefaultDurabilityAll('weapons')" data-translate="Restore default durability">Restore default durability</button>
@@ -843,14 +843,14 @@
 	<div id="tab-bows">
 		<h3 data-translate="Bows">Bows</h3><div id="container-bows"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('bows')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add bow">Add bow</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('bows')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add bow">Add bow</span></button>
 			<button class="btn" id="restore-durability-bows" onclick="SavegameEditor.restoreDurabilityAll('bows')" data-translate="Restore durability">Restore durability</button>
 			<button class="btn" id="default-durability-bows" onclick="SavegameEditor.restoreDefaultDurabilityAll('bows')" data-translate="Restore default durability">Restore default durability</button>
 			<button class="btn" id="max-durability-bows" onclick="SavegameEditor.setMaxDurabilityAll('bows')" data-translate="Maximize durability">Maximize durability</button>
 		</div>
 		<h3 data-translate="Arrows">Arrows</h3><div id="container-arrows"></div>
 		<div class="text-center">
-			<button id="button-add-arrows" class="btn" onclick="SavegameEditor.addItem('arrows')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add arrows">Add arrows</span></button>
+			<button id="button-add-arrows" class="btn btn-manual-add" onclick="SavegameEditor.addItem('arrows')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add arrows">Add arrows</span></button>
 		</div>
 	</div>
 
@@ -858,7 +858,7 @@
 	<div id="tab-shields">
 		<h3 data-translate="Shields">Shields</h3><div id="container-shields"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('shields')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add shield">Add shield</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('shields')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add shield">Add shield</span></button>
 			<button class="btn" id="restore-durability-shields" onclick="SavegameEditor.restoreDurabilityAll('shields')" data-translate="Restore durability">Restore durability</button>
 			<button class="btn" id="default-durability-shields" onclick="SavegameEditor.restoreDefaultDurabilityAll('shields')" data-translate="Restore default durability">Restore default durability</button>
 			<button class="btn" id="max-durability-shields" onclick="SavegameEditor.setMaxDurabilityAll('shields')" data-translate="Maximize durability">Maximize durability</button>
@@ -869,7 +869,8 @@
 	<div id="tab-armors">
 		<h3 data-translate="Armors">Armors</h3><div id="container-armors"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('armors')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add armor">Add armor</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('armors')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add armor">Add armor</span></button>
+			<button class="btn btn-add-all" id="add-all-armors-button" onclick="TOTK_Batch.addAllArmors()"><span data-translate="Add all non-quest armors">Add all non-quest armors</span></button>
 			<button class="btn" id="upgrade-armor-armors" onclick="SavegameEditor.upgradeArmorAll()"><span data-translate="Upgrade all">Upgrade all</span></button>
 		</div>
 	</div>
@@ -878,23 +879,23 @@
 	<div id="tab-materials">
 		<h3 data-translate="Materials">Materials</h3><div id="container-materials"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('materials')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add material">Add material</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('materials')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add material">Add material</span></button>
+			<button class="btn btn-add-all" id="add-all-materials-button" onclick="TOTK_Batch.addAllMaterials()"><span data-translate="Add all non-quest materials">Add all non-quest materials</span></button>
 		</div>
 	</div>
 
 	<!-- TAB: FOOD -->
 	<div id="tab-food">
 		<h3 data-translate="Food">Food</h3><div id="container-food"></div>
-		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('food')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add food">Add food</span></button>
-		</div>
+		<div class="text-center"></div>
 	</div>
 
 	<!-- TAB: ZONAI DEVICES -->
 	<div id="tab-devices">
 		<h3 data-translate="Zonai devices">Zonai devices</h3><div id="container-devices"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('devices')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add zonai device">Add zonai device</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('devices')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add zonai device">Add zonai device</span></button>
+			<button class="btn btn-add-all" id="add-all-devices-button" onclick="TOTK_Batch.addAllDevices()"><span data-translate="Add all Zonai devices">Add all Zonai devices</span></button>
 		</div>
 	</div>
 
@@ -909,7 +910,7 @@
 			<label><input type="checkbox" id="key-abilities-AmiiboItem" /> <img src="assets/item_icons/key/Obj_AmiiboItem.png" class="item-icon" loading="lazy"/></label>
 		</div><div id="container-key"></div>
 		<div class="text-center">
-			<button class="btn" onclick="SavegameEditor.addItem('key')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add key item">Add key item</span></button>
+			<button class="btn btn-manual-add" onclick="SavegameEditor.addItem('key')"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add key item">Add key item</span></button>
 		</div>
 	</div>
 
@@ -917,6 +918,9 @@
 	<div id="tab-horses">
 		<h3 data-translate="Horses" class="border-blue">Horses</h3>
 		<div id="container-horses"></div>
+		<div class="text-center">
+			<button class="btn btn-manual-add" id="add-horse-button" onclick="TOTK_Batch.addWhiteGiantHorse()"><img src="assets/octicons/octicon_plus_circle.svg" loading="lazy" class="octicon" /> <span data-translate="Add horse">Add horse</span></button>
+		</div>
 		<!-- <div class="row"><div>Untammed horse</div></div>
 		<div class="row" id="row-horse10">
 			<div class="three columns end"><select id="select-horse10-type"></select></div>

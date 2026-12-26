@@ -30,7 +30,7 @@ caches.keys().then(function(cacheNames){
 });
 
 var PRECACHE_ID='zelda-totk-editor';
-var PRECACHE_VERSION='v1';
+var PRECACHE_VERSION='v10';
 var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/','/savegame-editors/zelda-totk/index.html',
 	'/savegame-editors/zelda-totk/zelda-totk.css',

@@ -149,6 +149,12 @@ Pouch._onChangeSelect=function(evt){
 	this.item.lastInputChanged=this.propertyName;
 	this.item[this.propertyName]=newVal;
 	Pouch.updateItemRow(this.item);
+
+	/* 马匹更换马鞍/缰绳：自动把对应马具写入拥有旗标并补入关键物品袋 */
+	if(this.item.category==='horses' && (this.propertyName==='saddles' || this.propertyName==='reins')
+		&& typeof Horse!=='undefined' && Horse.syncTackToKeyPouch){
+		try{ Horse.syncTackToKeyPouch(this.item); }catch(e){ console.error(e); }
+	}
 }
 Pouch._onChangeInputNumberFix=function(evt){
 	var newVal=this.value.replace(/[^0-9\-\.]/g, '');
@@ -263,6 +269,11 @@ Pouch.updateItemRow=function(item){
 				TOTK_Batch.updateBar();
 		}, false);
 		columnLeft.insertBefore(item._htmlCheckbox, columnLeft.firstChild);
+
+		/* 列表连续序号（实际数字由 CSS 计数器按 DOM 顺序生成） */
+		var rowIndex=document.createElement('span');
+		rowIndex.className='row-index';
+		columnLeft.insertBefore(rowIndex, item._htmlCheckbox);
 		columnRight.appendChild(lastColumn);
 		columnLeft.className='row-item-left';
 		columnRight.className='row-item-right row-item-right-'+item.category;

@@ -62,8 +62,10 @@ tr:hover{background-color:#250e0e}
 }
 .row-items-header .columns.text-right{text-align:right}
 .row-items-header .columns{text-align:left}
-.row-items-header .select-all-label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
-.row-items-header .select-all-label input{margin:0}
+.row-items-header .select-all-label{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap}
+.row-items-header .select-all-label input{margin:0;flex:0 0 auto}
+/* 「全选」文字绝对定位到勾选框右侧，保证勾选框本身与行内勾选框中心对齐 */
+.row-items-header .select-all-label span{position:absolute;left:calc(50% + 13px);font-weight:normal}
 #container-language{
 	margin-bottom:32px;
 }
@@ -76,7 +78,52 @@ tr:hover{background-color:#250e0e}
 .completion-count{margin-right:6px;color:#53b7e8;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 英雄技能行内升级/降级按钮：与底部按钮同尺寸 */
 .row-upgrade-skill{vertical-align:middle}
-.item-number{position:absolute;top:0;left:0; color:#444;font-family:monospace;font-size:80%}
+/* 列表连续序号列（CSS 计数器按 DOM 显示顺序编号，添加/删除后自动连续） */
+[id^="container-"]{counter-reset:botw-row-index}
+.row-items{counter-increment:botw-row-index}
+.row-index-cell,.row-index-header{text-align:center;color:#9aa0a8}
+.row-index{display:inline-block;width:100%;font-variant-numeric:tabular-nums;color:#8a8f98;user-select:none}
+.row-index::before{content:counter(botw-row-index)}
+.row-index-header span{font-weight:normal}
+
+/* 每页底部按钮组：sticky 吸底悬浮，列表滚动时始终可见；所有控件紧凑单行排列 */
+#add-item-button{
+	position:sticky;
+	bottom:0;
+	z-index:20;
+	display:flex;
+	flex-flow:row nowrap;
+	align-items:center;
+	justify-content:safe center;
+	gap:6px;
+	overflow-x:auto;
+	margin:10px 0 0;
+	padding:7px 10px;
+	background:linear-gradient(to top,rgba(18,19,22,.98) 65%,rgba(18,19,22,.92));
+	border-top:1px solid rgba(255,255,255,.14);
+	box-shadow:0 -6px 18px rgba(0,0,0,.5);
+	border-radius:6px 6px 0 0;
+	backdrop-filter:blur(4px);
+	-webkit-backdrop-filter:blur(4px);
+}
+#add-item-button button{
+	flex:0 0 auto;
+	min-width:0;
+	padding:5px 10px;
+	font-size:13px;
+	line-height:1.35;
+	white-space:nowrap;
+}
+/* 批量修改特性/染色下拉 */
+.batch-modifier-wrap{flex:0 0 auto;display:inline-block;vertical-align:middle;margin:0}
+#add-item-button .batch-modifier-select{
+	width:auto;
+	min-width:150px;
+	max-width:200px;
+	padding:4px 8px;
+	font-size:13px;
+	vertical-align:middle;
+}
 .tiles span{display:block}
 
 /* useful classes */

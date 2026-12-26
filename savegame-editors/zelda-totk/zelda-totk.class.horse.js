@@ -107,7 +107,19 @@ Horse.prototype.refreshHtmlInputs=function(fixValues, ignoreEquipment){
 
 
 
+/* 按当前语言重算选项文案。不能只在存档 load() 时算一次：
+   用户可能先载入存档、后切换语言，行是切到马匹页时才构建的。 */
+Horse.localizeOptionTables=function(){
+	[Horse.MANES, Horse.SADDLES, Horse.REINS, Horse.OPTIONS_STATS_STAMINA].forEach(function(table){
+		table.forEach(function(option){
+			if(typeof option.originalName==='string')
+				option.name=_(option.originalName);
+		});
+	});
+};
+
 Horse.buildHtmlElements=function(item){
+	Horse.localizeOptionTables();
 	item._htmlInputs={
 		name:Pouch.createItemInput(item, 'name', 'WString16', {maxLength:9, label:_('Horse name')}),
 		mane:Pouch.createItemInput(item, 'mane', 'Enum', {enumValues:Horse.MANES, label:_('Mane')}),
@@ -340,3 +352,107 @@ Horse.REINS=[
 	{value:hash('GameRomHorseReins_00L'), originalName:'GameRomHorseReins_00L'},
 	{value:hash('GameRomHorseReins_00S'), originalName:'GameRomHorseReins_00S'}
 ];
+
+/* 根据当前 hash 值反查马具物品 ID（如 GameRomHorseSaddle_01），无匹配返回 null */
+Horse.resolveTackId=function(enumTable, hashValue){
+	if(typeof hashValue==='string')
+		hashValue=hash(hashValue);
+	for(var i=0; i<enumTable.length; i++){
+		if(enumTable[i].value===hashValue)
+			return enumTable[i].originalName;
+	}
+	return null;
+};
+
+/* 马匹选择了马鞍/缰绳后：
+   1) 写入驿站自定义拥有旗标 OwnedCustomizableHorseTack_{Saddle|Reins}.<id>；
+   2) 若关键物品袋（Key Items）中没有该马具，则自动加入对应物品行。
+   返回本次新加入关键物品袋的 ID 数组。 */
+Horse.syncTackToKeyPouch=function(horse, options){
+	options=options||{};
+	var addedIds=[];
+	if(typeof SavegameEditor==='undefined' || !SavegameEditor.pouches || !SavegameEditor.pouches.key)
+		return addedIds;
+	if(typeof Variable==='undefined')
+		return addedIds;
+
+	var specs=[
+		{property:'saddles', table:Horse.SADDLES, flagKind:'Saddle'},
+		{property:'reins',  table:Horse.REINS,  flagKind:'Reins'}
+	];
+
+	specs.forEach(function(spec){
+		var tackId=Horse.resolveTackId(spec.table, horse[spec.property]);
+		if(!tackId || tackId==='None')
+			return;
+
+		/* 1) 拥有旗标（与 SavegameEditor.fixItemAvailabilityFlag 同一机制） */
+		try{
+			var flag=new Variable('OwnedCustomizableHorseTack_'+spec.flagKind+'.'+tackId, 'Bool');
+			if(!flag.value){
+				flag.value=true;
+				flag.save();
+			}
+		}catch(e){}
+
+		/* 2) 关键物品袋中自动补入对应物品 */
+		var pouch=SavegameEditor.pouches.key;
+		if(pouch.findItemById(tackId))
+			return;
+		if(pouch.isFull()){
+			if(!options.silent && typeof UI!=='undefined' && UI.toast)
+				UI.toast(_('Key items pouch is full'), 'warn');
+			return;
+		}
+		var newItem=pouch.add({id:tackId});
+		if(!newItem)
+			return;
+		/* 拥有旗标已在上面统一写入，无需再调 fixItemAvailabilityFlag */
+
+		var row=Pouch.updateItemRow(newItem);
+		var container=document.getElementById('container-key');
+		if(container)
+			container.appendChild(row);
+		if(window.TOTK_Batch)
+			TOTK_Batch.updateBar('key');
+		addedIds.push(tackId);
+	});
+
+	if(addedIds.length && !options.silent && typeof UI!=='undefined' && UI.toast){
+		var names=addedIds.map(function(id){ return _(id); }).join('、');
+		UI.toast(_('Horse tack added to key items')+'：'+names, 'info');
+	}
+	return addedIds;
+};
+
+/* 语言切换后，已渲染马匹行内的枚举下拉不会自动重建，这里按最新词条原地刷新 */
+Horse.refreshSelectLabels=function(){
+	if(!document.getElementById)
+		return;
+	try{ Horse.localizeOptionTables(); }catch(e){}
+	var container=document.getElementById('container-horses');
+	if(!container)
+		return;
+	var tableByProperty={mane:Horse.MANES, saddles:Horse.SADDLES, reins:Horse.REINS, statsStamina:Horse.OPTIONS_STATS_STAMINA};
+	var selects=container.querySelectorAll('select');
+	Array.prototype.forEach.call(selects, function(select){
+		var prop=select.propertyName || select.getAttribute('property-name');
+		var table=tableByProperty[prop];
+		if(!table)
+			return;
+		Array.prototype.forEach.call(select.options, function(option){
+			var entry=null;
+			for(var i=0;i<table.length;i++){
+				if(String(table[i].value)===String(option.value)){ entry=table[i]; break; }
+			}
+			if(entry){
+				option.text=typeof entry.originalName==='string' ? _(entry.originalName) : entry.name;
+			}
+		});
+	});
+};
+if(typeof document!=='undefined'){
+	document.addEventListener('locale-applied', function(){
+		try{ Horse.refreshSelectLabels(); }catch(e){}
+	});
+}

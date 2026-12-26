@@ -225,6 +225,11 @@ tr:last-child{border-bottom:none}
 .row-item-right{
 	max-width:300px
 }
+/* 马匹有 11 个字段：编辑框按两列网格排列，适当加宽避免下拉/数字过窄 */
+.row-item-right.row-item-right-horses{
+	max-width:430px;
+	flex:0 0 auto;
+}
 .row-item-right>div{
 	display:grid;
 	grid-template-columns:1fr 1fr;
@@ -533,6 +538,8 @@ input[type=text].with-icon{
 	margin:0;
 	max-width:200px;
 	position:absolute;
+	/* 高于 sticky 底部工具条(z-index:20)，避免菜单末项被悬浮条遮住 */
+	z-index:2000;
 	box-shadow: rgba(0,0,0,.3) 3px 3px 0 0;
 }
 .dropdown-menu .dropdown-item{
@@ -1115,6 +1122,8 @@ label.clickable:has(> input[type=radio]:checked){
 	align-items:center;
 	gap:14px;
 	margin:2px 0 6px;
+	/* 与 .row-item 的左右内边距一致，使表头勾选框能与行勾选框纵向对齐 */
+	padding:0 10px;
 	font-size:80%;
 	opacity:.9;
 	flex-wrap:wrap;
@@ -1124,6 +1133,20 @@ label.clickable:has(> input[type=radio]:checked){
 	align-items:center;
 	gap:4px;
 	cursor:pointer;
+}
+/* 占位行首 22px 序号列（间距由 flex gap 与勾选框 margin 还原），
+   让「全选」勾选框与每行勾选框中心对齐 */
+.category-tools label::before{
+	content:'';
+	flex:0 0 22px;
+	width:22px;
+	margin-right:0;
+}
+.category-tools input.item-select-all,
+.row-item input.item-select{
+	width:16px;
+	height:16px;
+	flex:0 0 auto;
 }
 .category-tools .row-legend{
 	opacity:.75;
@@ -1152,11 +1175,88 @@ label.clickable:has(> input[type=radio]:checked){
 	opacity:.45;
 	cursor:default;
 }
+/* 批量特性 / 余料下拉 */
+.category-batch-bar select.batch-select{
+	min-width:150px;
+	max-width:240px;
+	width:auto;
+	padding:6px 8px;
+}
+.category-batch-bar select.batch-fuse-select{
+	min-width:180px;
+	max-width:280px;
+}
+.category-batch-bar select.batch-select:disabled{
+	opacity:.55;
+	cursor:default;
+}
 
-/* 武器/弓箭/盾牌页签：按钮数量较多，缩小宽度以便一行显示 */
-#tab-weapons>.text-center .btn,
-#tab-bows>.text-center .btn,
-#tab-shields>.text-center .btn{min-width:84px;padding:6px 8px}
+/* 列表连续序号列（CSS 计数器按 DOM 显示顺序编号） */
+div[id^="container-"]{counter-reset:totk-row-index}
+.row-item{counter-increment:totk-row-index}
+.row-index{
+	display:inline-block;
+	flex:0 0 22px;
+	width:22px;
+	margin-right:4px;
+	text-align:center;
+	color:#a99a72;
+	font-variant-numeric:tabular-nums;
+	vertical-align:middle;
+	opacity:.85;
+}
+.row-index::before{content:counter(totk-row-index)}
+
+/* 每个列表的按钮组：sticky 吸底悬浮，生效范围限定在本列表 section 内；
+   所有控件紧凑单行排列，超出宽度时条内横向滚动 */
+.category-section>.text-center{
+	position:sticky;
+	bottom:0;
+	z-index:20;
+	display:flex;
+	flex-wrap:nowrap;
+	align-items:center;
+	justify-content:safe center;
+	gap:4px;
+	overflow-x:auto;
+	margin:8px 0 0;
+	padding:7px 6px;
+	background:linear-gradient(to top,rgba(22,12,12,.97) 65%,rgba(22,12,12,.92));
+	border:1px solid rgba(200,172,90,.28);
+	border-top-color:rgba(200,172,90,.45);
+	border-radius:6px;
+	box-shadow:0 -6px 18px rgba(0,0,0,.55);
+	backdrop-filter:blur(4px);
+	-webkit-backdrop-filter:blur(4px);
+}
+.category-section>.text-center .category-batch-bar{
+	flex:0 0 auto;
+	margin-left:0;
+	gap:4px;
+}
+.category-section>.text-center .btn{
+	flex:0 0 auto;
+	min-width:0;
+	padding:5px 7px;
+	font-size:13px;
+	line-height:1.35;
+	white-space:nowrap;
+}
+.category-section>.text-center select.batch-select{
+	flex:0 0 auto;
+	min-width:104px;
+	max-width:150px;
+	padding:4px 7px;
+	font-size:13px;
+}
+/* 空列表：工具条只保留手动「添加」与「一键补齐」按钮，其余批量/修改控件一律隐藏 */
+.category-section>.text-center[data-empty="true"] > .btn:not(.btn-manual-add):not(.btn-add-all){
+	display:none !important;
+}
+.category-section>.text-center[data-empty="true"] .category-batch-bar .btn:not(.btn-manual-add):not(.btn-add-all),
+.category-section>.text-center[data-empty="true"] .category-batch-bar select{
+	display:none !important;
+}
 
 /* 大师编辑器使用说明 */
 .master-help{

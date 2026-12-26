@@ -7,17 +7,17 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, wii u, zelda, breath of the wild, botw, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122558" media="all"/>
-	<script type="text/javascript" src="../savegame-editor.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.durability.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.locations.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.icons.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.master.js?v=2026122558"></script>
-	<script type="text/javascript" src="./zelda-botw.score.js?v=2026122558"></script>
+	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122601" media="all"/>
+	<script type="text/javascript" src="../savegame-editor.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.js?v=2026122602"></script>
+	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.durability.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.locations.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.icons.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.master.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.score.js?v=2026122562"></script>
 	<script type="text/javascript"><!--
 		/* service worker */
 		var FORCE_HTTPS=true;
@@ -288,9 +288,10 @@
 	<div id="tab-weapons">
 		<h3>武器</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
+			<div class="columns c5">名称</div>
 			<div class="columns c4 header-inputs"><span>附加属性</span><span title="附加属性的加成数值（不是攻击力或耐久度本身）：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成">数值</span><span>耐久度</span><span></span></div>
 		</div>
 		<div id="container-weapons"></div>
@@ -300,9 +301,10 @@
 	<div id="tab-bows">
 		<h3>弓箭</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
+			<div class="columns c5">名称</div>
 			<div class="columns c4 header-inputs"><span>附加属性</span><span title="附加属性的加成数值（不是攻击力或耐久度本身）：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成">数值</span><span>耐久度</span><span></span></div>
 		</div>
 		<div id="container-bows"></div>
@@ -312,9 +314,10 @@
 	<div id="tab-shields">
 		<h3>盾牌</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
+			<div class="columns c5">名称</div>
 			<div class="columns c4 header-inputs"><span>附加属性</span><span title="附加属性的加成数值（不是攻击力或耐久度本身）：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成">数值</span><span>耐久度</span><span></span></div>
 		</div>
 		<div id="container-shields"></div>
@@ -324,10 +327,11 @@
 	<div id="tab-clothes">
 		<h3>防具</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
-			<div class="columns c6 header-inputs header-inputs-single"><span>染色</span></div>
+			<div class="columns c5">名称</div>
+			<div class="columns c4 header-inputs header-inputs-single"><span>染色</span></div>
 		</div>
 		<div id="container-clothes"></div>
 	</div>
@@ -336,10 +340,11 @@
 	<div id="tab-materials">
 		<h3>材料</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
-			<div class="columns c6 header-inputs header-inputs-single"><span>数量</span></div>
+			<div class="columns c5">名称</div>
+			<div class="columns c4 header-inputs header-inputs-single"><span>数量</span></div>
 		</div>
 		<div id="container-materials"></div>
 	</div>
@@ -348,10 +353,11 @@
 	<div id="tab-food">
 		<h3>料理</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
-			<div class="columns c6 header-inputs header-inputs-single"><span>数量</span></div>
+			<div class="columns c5">名称</div>
+			<div class="columns c4 header-inputs header-inputs-single"><span>数量</span></div>
 		</div>
 		<div id="container-food"></div>
 	</div>
@@ -360,23 +366,33 @@
 	<div id="tab-other">
 		<h3>重要物品</h3>
 		<div class="row row-items-header">
+			<div class="columns c1 row-index-header"><span>#</span></div>
 			<div class="columns c1"><label class="select-all-label"><input type="checkbox" class="select-all-items" title="全选" onchange="SavegameEditor.selectAllItems(this.checked)"><span>全选</span></label></div>
 			<div class="columns c1"></div>
-			<div class="columns c6">名称</div>
-			<div class="columns c6 header-inputs header-inputs-single"><span>数量</span></div>
+			<div class="columns c5">名称</div>
+			<div class="columns c4 header-inputs header-inputs-single"><span>数量</span></div>
 		</div>
 		<div id="container-other"></div>
 	</div>
 
 	<!-- ADD ITEM BUTTON -->
 	<div id="add-item-button" class="text-center">
+		<span id="batch-modifier-wrap" class="batch-modifier-wrap" style="display:none">
+			<select id="batch-modifier-select" class="batch-modifier-select" title="先勾选装备，再选择特性，将批量应用到所有勾选项"></select>
+		</span>
+		<span id="batch-color-wrap" class="batch-modifier-wrap" style="display:none">
+			<select id="batch-color-select" class="batch-modifier-select" title="先勾选防具，再选择颜色；官方不可染色的防具会自动跳过"></select>
+		</span>
 		<button id="select-all-button" type="button" style="display:none" onclick="SavegameEditor.toggleSelectAllItems()">全选</button>
 		<button class="with-icon icon1" onclick="SavegameEditor.addItem()">添加物品</button>
+		<button id="add-all-armor-button" type="button" style="display:none" onclick="SavegameEditor.addAllClothes()">一键补齐全部防具</button>
 		<button id="upgrade-armor-button" type="button" style="display:none" onclick="SavegameEditor.upgradeSelectedClothes()">升级全部</button>
 		<button id="repair-durability-button" class="" onclick="SavegameEditor.restoreDurabilityAll()">修复耐久度</button>
 		<button id="default-durability-button" type="button" style="display:none" onclick="SavegameEditor.restoreDefaultDurabilityAll()">恢复默认耐久度</button>
 		<button id="maximize-durability-button" type="button" style="display:none" onclick="SavegameEditor.maximizeDurabilityAll()">最大化耐久度</button>
 		<button id="batch-maximize-button" type="button" style="display:none" onclick="SavegameEditor.maximizeSelectedQuantities()">最大化数量</button>
+		<button id="add-all-materials-button" type="button" style="display:none" onclick="SavegameEditor.addAllMaterials()">一键补齐全部材料</button>
+		<button id="add-all-food-button" type="button" style="display:none" onclick="SavegameEditor.addAllTopFoods()">一键补齐顶级料理</button>
 		<button id="batch-delete-button" type="button" style="display:none" onclick="SavegameEditor.deleteSelected()">删除所选</button>
 	</div>
 	<!-- TAB: HORSES -->

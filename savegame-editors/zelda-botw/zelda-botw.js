@@ -212,9 +212,14 @@ SavegameEditor={
 			img.src=BOTW_Icons.getBlankIcon();
 		}, false);*/
 
-		var itemNumber=document.createElement('span');
-		itemNumber.className='item-number';
-		itemNumber.innerHTML='#'+i;
+		/* 列表连续序号列（实际序号由 CSS 计数器按显示顺序生成），悬停可见存档槽位号。
+		   注意：这里不要自带 columns class，row() 会按尺寸参数再包一层 columns 列 */
+		var indexCell=document.createElement('div');
+		indexCell.className='row-index-cell';
+		indexCell.title='存档槽位 #'+i;
+		var indexNumber=document.createElement('span');
+		indexNumber.className='row-index';
+		indexCell.appendChild(indexNumber);
 
 		var span=document.createElement('span');
 		span.className='item-name clickable';
@@ -274,7 +279,8 @@ SavegameEditor={
 		}
 		inputsBlock.appendChild(primaryCell);
 
-		var r=row([1,1,6,4],
+		var r=row([1,1,1,5,4],
+			indexCell,
 			selectCell,
 			img,
 			span,
@@ -282,8 +288,7 @@ SavegameEditor={
 		);
 		r.className+=' row-items';
 		/* 管理按钮放在物品图标上方 */
-		r.children[1].insertBefore(actions, r.children[1].firstChild);
-		r.children[2].appendChild(itemNumber);
+		r.children[2].insertBefore(actions, r.children[2].firstChild);
 
 		/* 英雄技能：在技能名称后提供升级/降级按钮 */
 		this._syncChampionSkillButton(i, itemNameId);
@@ -453,6 +458,388 @@ SavegameEditor={
 		}
 
 		this.showToast(_('已将 ')+count+_(' 件装备的耐久度和数值设为最大值'));
+	},
+
+	/* 底部按钮组的「批量修改特性」下拉：选项与每行的附加属性下拉一致，只初始化一次 */
+	initBatchModifierSelect:function(){
+		var sel=document.getElementById('batch-modifier-select');
+		if(!sel || sel.dataset.initialized)
+			return;
+		var placeholder=document.createElement('option');
+		placeholder.value='';
+		placeholder.textContent=_('批量修改特性…（先勾选）');
+		sel.appendChild(placeholder);
+		BOTW_Data.MODIFIERS.forEach(function(opt){
+			var o=document.createElement('option');
+			o.value=opt.value;
+			o.textContent=opt.name;
+			sel.appendChild(o);
+		});
+		sel.addEventListener('change', function(){
+			var value=this.value;
+			if(value==='')
+				return;
+			SavegameEditor.applyBatchModifier(value);
+			this.value='';
+		}, false);
+		sel.dataset.initialized='1';
+	},
+	/* 把选中的特性批量应用到当前页已勾选的装备行。
+	   只改行内特性下拉的 value，保存时 _flushToBuffer 按 select id 统一写回
+	   （特性数组序号是容器内顺序，不能用物品槽位号直接算偏移） */
+	applyBatchModifier:function(modifierValue){
+		var cat=currentTab;
+		if(['weapons','bows','shields'].indexOf(cat)===-1)
+			return;
+
+		var rows=this._getSelectedRows(cat);
+		if(!rows.length){
+			this.showToast(_('请先勾选要修改的装备'));
+			return;
+		}
+
+		var count=0;
+		for(var r=0; r<rows.length; r++){
+			var row=rows[r];
+			/* 加载存档的行特性下拉挂在输入列末尾，新增物品的行挂在 .row-modifier 格内，两种位置都兼容 */
+			var modifierSelect=row.querySelector('select[id^="select-modifier-"]') || row.querySelector('.row-modifier select');
+			if(!modifierSelect)
+				continue;
+			modifierSelect.value=modifierValue;
+			count++;
+		}
+
+		if(count>0)
+			this.showToast(_('已批量修改 ')+count+_(' 件装备的特性'));
+	},
+
+	/* ================= 防具：一键补齐 / 批量染色 ================= */
+
+	/* 人工剔除的废案/未使用防具 ID（英文名带 ?），不进入补齐白名单 */
+	ARMOR_WHITELIST_BLACKLIST:['Armor_140_Lower'],
+
+	/* 官方染色店不可染色的系列种子 ID；会按同名系列自动覆盖全部星级。
+	   依据：Kilton 面罩/暗夜套、格鲁德首饰、英杰服/雷神头盔、
+	   amiibo 套装、大师试炼/英杰之诗 DLC、Switch T 恤、打捞员套 */
+	ARMOR_NON_DYEABLE_SEEDS:[
+		'Armor_022_Head','Armor_045_Head','Armor_055_Head','Armor_056_Head',
+		'Armor_160_Head','Armor_160_Upper','Armor_160_Lower',
+		'Armor_024_Head','Armor_025_Head','Armor_026_Head','Armor_027_Head','Armor_028_Head','Armor_029_Head',
+		'Armor_115_Head','Armor_116_Upper',
+		'Armor_200_Head','Armor_200_Upper','Armor_200_Lower',
+		'Armor_205_Head','Armor_205_Upper','Armor_205_Lower',
+		'Armor_210_Head','Armor_210_Upper','Armor_210_Lower',
+		'Armor_215_Head','Armor_215_Upper','Armor_215_Lower',
+		'Armor_230_Head','Armor_230_Upper','Armor_230_Lower',
+		'Armor_225_Head','Armor_225_Upper','Armor_225_Lower','Armor_220_Head',
+		'Armor_171_Head','Armor_171_Upper','Armor_171_Lower',
+		'Armor_172_Head','Armor_173_Head','Armor_176_Head',
+		'Armor_174_Head','Armor_174_Upper','Armor_174_Lower',
+		'Armor_177_Head','Armor_178_Head',
+		'Armor_179_Head','Armor_179_Upper','Armor_179_Lower',
+		'Armor_180_Head','Armor_180_Upper','Armor_180_Lower','Armor_175_Upper',
+		'Armor_170_Upper','Armor_185_Head','Armor_185_Upper','Armor_185_Lower'
+	],
+
+	/* 去掉版本后缀/星级/空白，得到系列名（与 _buildArmorUpgradeMap 同口径） */
+	_normalizeArmorName:function(name){
+		return String(name).replace(/\(v[\d.]+\)\s*$/,'').trim().replace(/★/g,'').replace(/\s+/g,'');
+	},
+
+	/* 按系列名分组全部防具 ID，返回 {groups, idToBase} */
+	_buildArmorFamilies:function(){
+		var groups={};
+		var idToBase={};
+		var items=BOTW_Data.Translations[3].items;
+		var blacklist=this.ARMOR_WHITELIST_BLACKLIST;
+		Object.keys(items).forEach(function(id){
+			if(blacklist.indexOf(id)!==-1)
+				return;
+			var clean=String(items[id]).replace(/\(v[\d.]+\)\s*$/,'').trim();
+			var stars=(clean.match(/★/g) || []).length;
+			var base=SavegameEditor._normalizeArmorName(clean);
+			if(!groups[base])
+				groups[base]=[];
+			groups[base].push({id:id, stars:stars});
+			idToBase[id]=base;
+		});
+		return {groups:groups, idToBase:idToBase};
+	},
+
+	/* 每个系列只取最高星级 ID，得到补齐白名单（107 件口径） */
+	_buildArmorWhitelist:function(){
+		var built=this._buildArmorFamilies();
+		var families=Object.keys(built.groups).map(function(base){
+			var list=built.groups[base].slice().sort(function(a,b){return a.stars-b.stars;});
+			return {base:base, ids:list.map(function(x){return x.id;}), top:list[list.length-1].id};
+		});
+		return {families:families, idToBase:built.idToBase};
+	},
+
+	/* 不可染色防具 ID 集合：种子所在系列的全部星级 ID */
+	_buildNonDyeableArmorIds:function(){
+		if(this._nonDyeableCache)
+			return this._nonDyeableCache;
+		var built=this._buildArmorFamilies();
+		var seedBases={};
+		this.ARMOR_NON_DYEABLE_SEEDS.forEach(function(seed){
+			var base=built.idToBase[seed];
+			if(base)
+				seedBases[base]=true;
+		});
+		var set={};
+		Object.keys(built.groups).forEach(function(base){
+			if(!seedBases[base])
+				return;
+			built.groups[base].forEach(function(entry){ set[entry.id]=true; });
+		});
+		this._nonDyeableCache=set;
+		return set;
+	},
+
+	/* 一键补齐全部非任务流程防具：每个系列仅最高级；已拥有该系列任意等级则跳过 */
+	addAllClothes:function(){
+		var self=this;
+		try{
+			this._flushToBuffer();
+
+			var whitelist=this._buildArmorWhitelist();
+			var owned={};
+			for(var oi=0; oi<this.Constants.MAX_ITEMS; oi++){
+				var ownedName=this._loadItemName(oi);
+				if(ownedName)
+					owned[ownedName]=true;
+			}
+
+			/* 第一个空槽（物品数组按紧凑顺序存储） */
+			var slot=0;
+			while(slot<this.Constants.MAX_ITEMS && this._loadItemName(slot)!=='')
+				slot++;
+
+			var added=0, skippedOwned=0, skippedCap=0;
+			whitelist.families.forEach(function(family){
+				var exists=false;
+				for(var k=0; k<family.ids.length; k++){
+					if(owned[family.ids[k]]){ exists=true; break; }
+				}
+				if(exists){ skippedOwned++; return; }
+				if(slot>=self.Constants.MAX_ITEMS){ skippedCap++; return; }
+
+				self._writeItemName(slot, family.top);
+				/* 防具槽位的 U32 即染色值，新防具默认 0=默认色 */
+				tempFile.writeU32(self._getItemQuantityOffset(slot), 0);
+				owned[family.top]=true;
+				slot++;
+				added++;
+			});
+
+			var tab=currentTab;
+			this.load();
+			showTab(tab);
+			this.showToast(_('防具补齐完成：新增 ')+added+_(' 件；已拥有跳过 ')+skippedOwned+_(' 个系列')
+				+(skippedCap>0? _('；槽位已满跳过 ')+skippedCap+_(' 个系列'):''));
+		}catch(e){
+			MarcDialogs.alert(_('一键补齐防具失败：')+e.message);
+		}
+	},
+
+	/* 底部「批量修改颜色」下拉初始化：选项值即行内染色下拉的颜色索引 */
+	initBatchColorSelect:function(){
+		var sel=document.getElementById('batch-color-select');
+		if(!sel || sel.dataset.initialized)
+			return;
+		var placeholder=document.createElement('option');
+		placeholder.value='';
+		placeholder.textContent=_('批量修改颜色…（先勾选）');
+		sel.appendChild(placeholder);
+		/* DYE_COLORS 前 16 项为颜色字符串；末项「未解锁颜色」对象不提供给批量操作 */
+		for(var i=0; i<BOTW_Data.DYE_COLORS.length; i++){
+			var color=BOTW_Data.DYE_COLORS[i];
+			if(typeof color!=='string')
+				continue;
+			var o=document.createElement('option');
+			o.value=i;
+			o.textContent=color;
+			sel.appendChild(o);
+		}
+		sel.addEventListener('change', function(){
+			var value=this.value;
+			if(value==='')
+				return;
+			SavegameEditor.applyBatchDye(value);
+			this.value='';
+		}, false);
+		sel.dataset.initialized='1';
+	},
+
+	/* 把颜色批量应用到勾选防具；官方不可染色的系列自动跳过 */
+	applyBatchDye:function(colorIndex){
+		var rows=this._getSelectedRows('clothes');
+		if(!rows.length){
+			this.showToast(_('请先勾选要修改的防具'));
+			return;
+		}
+		var nonDyeable=this._buildNonDyeableArmorIds();
+		var applied=0, skipped=0;
+		for(var r=0; r<rows.length; r++){
+			var row=rows[r];
+			var nameEl=row.querySelector('.item-name');
+			if(!nameEl)
+				continue;
+			var slotIndex=parseInt(nameEl.id.replace('item-name',''),10);
+			if(isNaN(slotIndex))
+				continue;
+			var itemId=this._loadItemName(slotIndex);
+			if(nonDyeable[itemId]){
+				skipped++;
+				continue;
+			}
+			var dyeSelect=document.getElementById('select-item'+slotIndex) || row.querySelector('.row-primary select');
+			if(!dyeSelect)
+				continue;
+			dyeSelect.value=colorIndex;
+			var icon=document.getElementById('icon'+slotIndex);
+			if(icon && window.BOTW_Icons && BOTW_Icons.setIcon)
+				BOTW_Icons.setIcon(icon, itemId, parseInt(colorIndex,10));
+			applied++;
+		}
+		var msg=_('已染色 ')+applied+_(' 件防具');
+		if(skipped>0)
+			msg+=_('，')+skipped+_(' 件官方不可染色已跳过');
+		this.showToast(msg);
+	},
+
+	/* ================= 材料：一键补齐 ================= */
+
+	/* 材料白名单：材料表 200 个 ID 中存在大量同名别名（Get_ 前缀、_00 后缀、
+	   Animal_/InsectGet 两套），与「添加物品」下拉同口径按名称去重，
+	   保留第一个 ID，得到 149 种正规材料 */
+	_buildMaterialWhitelist:function(){
+		var items=BOTW_Data.Translations[4].items;
+		var seenNames={};
+		var list=[];
+		Object.keys(items).forEach(function(id){
+			var name=items[id];
+			if(seenNames[name])
+				return;
+			seenNames[name]=true;
+			list.push({id:id, name:name});
+		});
+		return list;
+	},
+
+	/* 一键补齐全部材料：缺失种直接给数量上限 999；
+	   已拥有同名材料的任意别名 ID（如 Item_PlantGet_A）视为已拥有并跳过 */
+	addAllMaterials:function(){
+		var self=this;
+		try{
+			this._flushToBuffer();
+
+			var whitelist=this._buildMaterialWhitelist();
+			var materialItems=BOTW_Data.Translations[4].items;
+
+			/* 收集存档中已拥有的材料名称（覆盖 Get_/_00 等别名 ID） */
+			var ownedNames={};
+			var ownedIds={};
+			for(var oi=0; oi<this.Constants.MAX_ITEMS; oi++){
+				var ownedId=this._loadItemName(oi);
+				if(!ownedId)
+					continue;
+				ownedIds[ownedId]=true;
+				var ownedName=materialItems[ownedId];
+				if(ownedName)
+					ownedNames[ownedName]=true;
+			}
+
+			/* 第一个空槽（物品数组紧凑存储） */
+			var slot=0;
+			while(slot<this.Constants.MAX_ITEMS && this._loadItemName(slot)!=='')
+				slot++;
+
+			var added=0, skippedOwned=0, skippedCap=0;
+			whitelist.forEach(function(entry){
+				if(ownedNames[entry.name] || ownedIds[entry.id]){
+					skippedOwned++;
+					return;
+				}
+				if(slot>=self.Constants.MAX_ITEMS){
+					skippedCap++;
+					return;
+				}
+
+				self._writeItemName(slot, entry.id);
+				var maxQty=self._getItemMaximumQuantity(entry.id);
+				tempFile.writeU32(self._getItemQuantityOffset(slot), maxQty);
+				ownedNames[entry.name]=true;
+				ownedIds[entry.id]=true;
+				slot++;
+				added++;
+			});
+
+			var tab=currentTab;
+			this.load();
+			showTab(tab);
+			this.showToast(_('材料补齐完成：新增 ')+added+_(' 种；已拥有跳过 ')+skippedOwned+_(' 种')
+				+(skippedCap>0? _('；物品槽位已满跳过 ')+skippedCap+_(' 种'):''));
+		}catch(e){
+			MarcDialogs.alert(_('一键补齐材料失败：')+e.message);
+		}
+	},
+
+	/* ================= 料理：一键补齐「顶级」料理 ================= */
+
+	/* 中文名带「顶级」的料理 ID（人工白名单，共 12 个 Gourmet 档；
+	   不含「高级」Prime 档与材料表中的顶级生肉） */
+	FOOD_TOP_IDS:[
+		'Item_Roast_45','Item_Roast_46',
+		'Item_Chilled_03','Item_Chilled_06',
+		'Item_Cook_B_19','Item_Cook_D_06','Item_Cook_E_03','Item_Cook_G_09',
+		'Item_Cook_J_08','Item_Cook_J_09','Item_Cook_K_05','Item_Cook_P_05'
+	],
+
+	/* 一键添加全部「顶级」料理：已存在同 ID 跳过，新添加数量给满 999 */
+	addAllTopFoods:function(){
+		var self=this;
+		try{
+			this._flushToBuffer();
+
+			var ownedIds={};
+			for(var oi=0; oi<this.Constants.MAX_ITEMS; oi++){
+				var ownedId=this._loadItemName(oi);
+				if(ownedId)
+					ownedIds[ownedId]=true;
+			}
+
+			var slot=0;
+			while(slot<this.Constants.MAX_ITEMS && this._loadItemName(slot)!=='')
+				slot++;
+
+			var added=0, skippedOwned=0, skippedCap=0;
+			this.FOOD_TOP_IDS.forEach(function(id){
+				if(ownedIds[id]){
+					skippedOwned++;
+					return;
+				}
+				if(slot>=self.Constants.MAX_ITEMS){
+					skippedCap++;
+					return;
+				}
+
+				self._writeItemName(slot, id);
+				tempFile.writeU32(self._getItemQuantityOffset(slot), 999);
+				ownedIds[id]=true;
+				slot++;
+				added++;
+			});
+
+			var tab=currentTab;
+			this.load();
+			showTab(tab);
+			this.showToast(_('顶级料理补齐完成：新增 ')+added+_(' 份；已存在跳过 ')+skippedOwned+_(' 份')
+				+(skippedCap>0? _('；物品槽位已满跳过 ')+skippedCap+_(' 份'):''));
+		}catch(e){
+			MarcDialogs.alert(_('一键补齐顶级料理失败：')+e.message);
+		}
 	},
 
 	/* 按当前语言数据源重建物品下拉（同名物品只保留一个） */
@@ -1044,7 +1431,12 @@ SavegameEditor={
 				var modifierSelect=select('modifier-'+modifierColumn+'s-'+i, BOTW_Data.MODIFIERS.concat({value:modifier,name:this._toHexInt(modifier)}));
 				modifierSelect.value=modifier;
 
-				var additional=document.getElementById('container-'+modifierColumn+'s').children[i].children[3];
+				/* 输入列：不能再硬编码 children[3]——行首新增序号列后列索引会后移，
+				   改为按 .row-inputs 找到其外层 columns 列（即原来的 children[3]） */
+				var modifierRow=document.getElementById('container-'+modifierColumn+'s').children[i];
+				var additional=modifierRow && modifierRow.querySelector('.row-inputs')? modifierRow.querySelector('.row-inputs').parentElement : null;
+				if(!additional)
+					continue;
 				additional.appendChild(modifierSelect);
 				var modifierValueInput=inputNumber('modifier-'+modifierColumn+'s-value-'+i, 0, 0xffffffff, tempFile.readU32(this.Offsets['FLAGSV_'+modifierColumn.toUpperCase()]+i*8));
 				modifierValueInput.title=_('数值：附加属性的加成值，不是攻击力或耐久度本身。攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成，4294967295 为最大值');
@@ -1199,6 +1591,23 @@ SavegameEditor={
 		var headerRow=document.querySelector('#tab-'+currentTab+' .row-items-header');
 		if(headerRow)
 			headerRow.style.display=(itemCount===0)? 'none':'';
+
+		/* 空列表只保留「添加物品」与「一键补齐」：特性/染色下拉等修改类控件有物品后才出现 */
+		var bulkGating={
+			'batch-modifier-wrap':{tabs:['weapons','bows','shields'], needItems:true},
+			'batch-color-wrap':{tabs:['clothes'], needItems:true},
+			'add-all-armor-button':{tabs:['clothes'], needItems:false},
+			'add-all-materials-button':{tabs:['materials'], needItems:false},
+			'add-all-food-button':{tabs:['food'], needItems:false}
+		};
+		Object.keys(bulkGating).forEach(function(id){
+			var el=document.getElementById(id);
+			if(!el)
+				return;
+			var rule=bulkGating[id];
+			var tabOk=rule.tabs.indexOf(currentTab)!==-1;
+			el.style.display=(tabOk && (!rule.needItems || itemCount>0))? 'inline-block':'none';
+		});
 
 		/* 全选按钮：列表为空时隐藏，全部勾选时显示「取消全选」 */
 		var selectAllButton=document.getElementById('select-all-button');
@@ -1715,6 +2124,25 @@ function showTab(newTab){
 	}
 	
 	document.getElementById('add-item-button').style.display=(newTab==='home' || newTab==='horses' || newTab==='master')? 'none':'block';
+
+	/* 批量修改特性下拉仅武器/弓箭/盾牌页显示 */
+	var batchModifierWrap=document.getElementById('batch-modifier-wrap');
+	if(batchModifierWrap)
+		batchModifierWrap.style.display=(newTab==='weapons' || newTab==='bows' || newTab==='shields')? 'inline-block':'none';
+
+	/* 批量染色下拉与一键补齐防具按钮仅防具页显示 */
+	var batchColorWrap=document.getElementById('batch-color-wrap');
+	if(batchColorWrap)
+		batchColorWrap.style.display=(newTab==='clothes')? 'inline-block':'none';
+	var addAllArmorButton=document.getElementById('add-all-armor-button');
+	if(addAllArmorButton)
+		addAllArmorButton.style.display=(newTab==='clothes')? 'inline-block':'none';
+	var addAllMaterialsButton=document.getElementById('add-all-materials-button');
+	if(addAllMaterialsButton)
+		addAllMaterialsButton.style.display=(newTab==='materials')? 'inline-block':'none';
+	var addAllFoodButton=document.getElementById('add-all-food-button');
+	if(addAllFoodButton)
+		addAllFoodButton.style.display=(newTab==='food')? 'inline-block':'none';
 
 	var repairButton=document.getElementById('repair-durability-button');
 	if(repairButton)
@@ -2274,6 +2702,12 @@ function applySharedLibraryStrings(){
 
 window.addEventListener('load', function(){
 	applySharedLibraryStrings();
+
+	/* 构建底部「批量修改特性」下拉选项 */
+	if(typeof SavegameEditor!=='undefined' && SavegameEditor.initBatchModifierSelect)
+		SavegameEditor.initBatchModifierSelect();
+	if(typeof SavegameEditor!=='undefined' && SavegameEditor.initBatchColorSelect)
+		SavegameEditor.initBatchColorSelect();
 
 	/* 点击页面其它位置时收起行内操作菜单 */
 	document.addEventListener('click', function(){
