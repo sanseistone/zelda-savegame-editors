@@ -728,11 +728,101 @@ var TOTK_Batch=(function(){
 		}
 	}
 
+	function _setFiniteAddButton(button, complete){
+		if(!button)
+			return;
+		button.disabled=!!complete;
+		button.title=complete? _('All items already added') : '';
+	}
+	function _ownsEveryId(pouch, ids){
+		if(!pouch)
+			return false;
+		var owned={};
+		pouch.items.forEach(function(item){ owned[item.id]=true; });
+		return ids.every(function(id){ return !!owned[id]; });
+	}
+	/* 普通“添加物品”按钮使用各分类实际可手动添加的目录 */
+	function _refreshManualAddButton(catId){
+		var selectors={
+			weapons:'#tab-weapons .btn-manual-add',
+			bows:'#tab-bows .btn-manual-add',
+			shields:'#tab-shields .btn-manual-add',
+			armors:'#tab-armors .btn-manual-add',
+			materials:'#tab-materials .btn-manual-add',
+			food:'.food-add',
+			devices:'#tab-devices .btn-manual-add',
+			key:'#tab-key .btn-manual-add'
+		};
+		var selector=selectors[catId];
+		var button=selector? document.querySelector(selector) : null;
+		var pouch=SavegameEditor.pouches[catId];
+		if(!button || !pouch)
+			return;
+		var complete=false;
+		if(catId==='armors'){
+			/* 手动“添加防具”按系列判断：每个系列已有任意等级即视为该系列已拥有 */
+			var ownedBases={};
+			pouch.items.forEach(function(item){
+				var info=Armor.INFO[item.id];
+				if(info)
+					ownedBases[info.base]=true;
+			});
+			complete=_getArmorTopIds().every(function(id){
+				return !!ownedBases[Armor.INFO[id].base];
+			});
+		}else if(catId==='materials'){
+			complete=_ownsEveryId(pouch,_getMaterialWhitelist());
+		}else if(catId==='devices'){
+			complete=_ownsEveryId(pouch,_getDeviceWhitelist());
+		}else{
+			var catalog=SavegameEditor.getAvailableItems(catId) || [];
+			complete=catalog.length>0 && _ownsEveryId(pouch,catalog);
+		}
+		_setFiniteAddButton(button,complete);
+	}
+	/* 有限清单的添加按钮在全部拥有后灰显禁用；删除物品后随 updateBar 自动恢复 */
+	function _refreshFiniteAddButtons(catId){
+		if(typeof SavegameEditor==='undefined' || !SavegameEditor.pouches)
+			return;
+		if(['weapons','bows','shields','armors','materials','food','devices','key','arrows','horses'].indexOf(catId)===-1)
+			return;
+		if(catId!=='arrows' && catId!=='horses')
+			_refreshManualAddButton(catId);
+		if(catId==='armors' && SavegameEditor.pouches.armors){
+			var ownedBases={};
+			SavegameEditor.pouches.armors.items.forEach(function(item){
+				var info=Armor.INFO[item.id];
+				if(info)
+					ownedBases[info.base]=true;
+			});
+			var completeArmors=_getArmorTopIds().every(function(id){
+				return !!ownedBases[Armor.INFO[id].base];
+			});
+			_setFiniteAddButton(document.getElementById('add-all-armors-button'),completeArmors);
+		}else if(catId==='materials'){
+			_setFiniteAddButton(document.getElementById('add-all-materials-button'),
+				_ownsEveryId(SavegameEditor.pouches.materials,_getMaterialWhitelist()));
+		}else if(catId==='devices'){
+			_setFiniteAddButton(document.getElementById('add-all-devices-button'),
+				_ownsEveryId(SavegameEditor.pouches.devices,_getDeviceWhitelist()));
+		}else if(catId==='food'){
+			_setFiniteAddButton(document.querySelector('.food-add-top'),
+				_ownsEveryId(SavegameEditor.pouches.food,FOOD_TOP_IDS));
+		}else if(catId==='arrows'){
+			_setFiniteAddButton(document.getElementById('button-add-arrows'),
+				SavegameEditor.pouches.arrows && SavegameEditor.pouches.arrows.items.length>0);
+		}else if(catId==='horses'){
+			var horsePouch=SavegameEditor.pouches.horses;
+			_setFiniteAddButton(document.getElementById('add-horse-button'),horsePouch && horsePouch.isFull());
+		}
+	}
+
 	function updateBar(category){
 		var categories=category? [category] : Object.keys(SavegameEditor && SavegameEditor.pouches? SavegameEditor.pouches : {});
 		categories.forEach(function(catId){
 			var itemCount=_getCheckboxes(catId).length;
 			var count=_countSelected(catId);
+			_refreshFiniteAddButtons(catId);
 
 			/* 同步工具条空列表状态：空时 CSS 只保留手动「添加」按钮 */
 			var categoryContainer=_getContainer(catId);

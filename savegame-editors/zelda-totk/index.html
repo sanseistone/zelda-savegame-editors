@@ -7,23 +7,24 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, switch, zelda, tears of the kingdom, totk, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=12" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=14" media="all"/>
 	<script type="text/javascript" src="./lib/cash.min.js?version=1"></script>
 	<script type="text/javascript" src="./lib/murmurhash3js.min.js?version=1"></script>
 	<script type="text/javascript" src="../savegame-editor.js?version=1"></script>
-	<script type="text/javascript" src="./zelda-totk.js?version=26"></script>
-	<script type="text/javascript" src="./zelda-totk.locale.js?version=11"></script>
-	<script type="text/javascript" src="./zelda-totk.variables.js?version=1"></script>
+	<script type="text/javascript" src="./zelda-totk.js?version=28"></script>
+	<script type="text/javascript" src="./zelda-totk.locale.js?version=15"></script>
+	<script type="text/javascript" src="./zelda-totk.variables.js?version=2"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=7"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.item.js?version=4"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.equipment.js?version=12"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.armor.js?version=2"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.horse.js?version=2"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.autobuilder.js?version=7"></script>
-	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=34"></script>
+	<script defer type="text/javascript" src="./zelda-totk.hashes.js?version=1"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.autobuilder.js?version=11"></script>
+	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=36"></script>
 	<script defer type="text/javascript" src="./zelda-totk.completism.js?version=1"></script>
 	<script defer type="text/javascript" src="./zelda-totk.coordinates.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=1"></script>
+	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=2"></script>
 	<script defer type="text/javascript" src="./zelda-totk.master.js?version=2"></script>
 	<script src="https://unpkg.com/fflate@0.8.0"></script>
 	<script type="text/javascript"><!--
@@ -793,10 +794,11 @@
 				<button class="btn" id="button-autobuilder-preview"><img src="assets/octicons/octicon_eye.svg" loading="lazy" class="octicon" /> <span data-translate="Preview">Preview</span></button>
 				<button class="btn" id="button-autobuilder-export"><img src="assets/octicons/octicon_download.svg" loading="lazy" class="octicon" /> <span data-translate="Export">Export</span></button>
 				<button class="btn" id="button-autobuilder-import"><img src="assets/octicons/octicon_upload.svg" loading="lazy" class="octicon" /> <span data-translate="Import">Import</span></button>
-				<button class="btn btn-danger" id="button-autobuilder-delete"><img src="assets/octicons/octicon_trash.svg" loading="lazy" class="octicon" /> <span data-translate="Delete">Delete</span></button>
+				<button class="btn btn-danger" id="button-autobuilder-delete" data-translate-title="Delete custom or imported blueprint"><img src="assets/octicons/octicon_trash.svg" loading="lazy" class="octicon" /> <span data-translate="Delete">Delete</span></button>
 				<input id="input-file-autobuilder-import" type="file" accept=".cai" class="hide" />
 			</div>
 			<div id="autobuilder-summary" class="text-mute" style="margin:-6px 0 12px;font-size:.92em;line-height:1.7"></div>
+			<div class="text-mute mb-10" data-translate="Only custom or imported blueprints are managed here. Yiga schematics and story-unlocked blueprints remain part of system progress and are never modified.">Only custom or imported blueprints are managed here. Yiga schematics and story-unlocked blueprints remain part of system progress and are never modified.</div>
 			<div class="text-mute">
 				<div class="mb-5" style="font-weight:bold">Share your creations via <img src="assets/octicons/octicon_link_external.svg" loading="lazy" class="octicon" /> <a href="https://www.hyruleworks.com/?content=has_blueprint" target="_blank" class="external-link">HyruleWorks</a> - a community database of builds and blueprints</div>
 				<span data-translate="Preview is possible thanks to">Preview is possible thanks to</span> <img src="assets/octicons/octicon_link_external.svg" loading="lazy" class="octicon" /> <a href="https://blehditor.ssmvc.org/" target="_blank" rel="noopener" class="external-link">McSpazzy's blueprint viewer/editor</a>

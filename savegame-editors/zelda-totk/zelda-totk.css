@@ -681,6 +681,16 @@ label.clickable:has(> input[type=radio]:checked){
 }
 .btn:focus{}
 .btn:disabled{opacity:.35}
+/* 有限清单全部添加完成后的添加按钮：灰显、不可选 */
+.btn-add-all:disabled,
+.btn-manual-add:disabled,
+#button-add-arrows:disabled,
+#add-horse-button:disabled{
+	filter:grayscale(1);
+	opacity:.38 !important;
+	cursor:not-allowed;
+	box-shadow:none;
+}
 
 .btn.btn-primary{
 	color:white;

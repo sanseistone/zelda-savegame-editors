@@ -29,20 +29,20 @@ const ExperienceCalculator={
 		});
 	},
 	getPrettifiedEnemyName(actorId){
-		return actorId.replace(/_/g, ' ').replace('Enemy_', '');
+		return actorId.replace(/^Enemy_/, '').replace(/_/g, ' ');
 	},
 	getPrettifiedHashLabel(hashText){
 		var matches;
 		if(matches=hashText.match(/^DefeatedEnemyNum.(.*?)$/)){
-			return this.getPrettifiedEnemyName(matches[1])+' - Total defeated';
+			return _(this.getPrettifiedEnemyName(matches[1]))+' - '+_('Total defeated');
 		}else if(matches=hashText.match(/^EnemyBattleData.(.*?).DefeatedNoDamageCount$/)){
-			return this.getPrettifiedEnemyName(matches[1])+' - Damageless defeats';
+			return _(this.getPrettifiedEnemyName(matches[1]))+' - '+_('Damageless defeats');
 		}else if(matches=hashText.match(/^EnemyBattleData.(.*?).HeadShotCount$/)){
-			return this.getPrettifiedEnemyName(matches[1])+' - Head shots';
+			return _(this.getPrettifiedEnemyName(matches[1]))+' - '+_('Head shots');
 		}else if(matches=hashText.match(/^EnemyBattleData.(.*?).GuardJustCount$/)){
-			return this.getPrettifiedEnemyName(matches[1])+' - Perfect Parries';
+			return _(this.getPrettifiedEnemyName(matches[1]))+' - '+_('Perfect Parries');
 		}else if(matches=hashText.match(/^EnemyBattleData.(.*?).JustAvoidCount$/)){
-			return this.getPrettifiedEnemyName(matches[1])+' - Perfect Dodges';
+			return _(this.getPrettifiedEnemyName(matches[1]))+' - '+_('Perfect Dodges');
 		}else{
 			return hashText;
 		}

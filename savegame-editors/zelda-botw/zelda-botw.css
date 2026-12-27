@@ -87,7 +87,8 @@ tr:hover{background-color:#250e0e}
 .row-index-header span{font-weight:normal}
 
 /* 每页底部按钮组：sticky 吸底悬浮，列表滚动时始终可见；所有控件紧凑单行排列 */
-#add-item-button{
+#add-item-button,
+.item-list-toolbar{
 	position:sticky;
 	bottom:0;
 	z-index:20;
@@ -106,7 +107,8 @@ tr:hover{background-color:#250e0e}
 	backdrop-filter:blur(4px);
 	-webkit-backdrop-filter:blur(4px);
 }
-#add-item-button button{
+#add-item-button button,
+.item-list-toolbar button{
 	flex:0 0 auto;
 	min-width:0;
 	padding:5px 10px;
@@ -114,6 +116,42 @@ tr:hover{background-color:#250e0e}
 	line-height:1.35;
 	white-space:nowrap;
 }
+/* 有限清单已全部添加后：添加按钮统一灰显且不可点击 */
+#add-item-main-button:disabled,
+#add-arrow-button:disabled,
+#add-all-armor-button:disabled,
+#add-all-materials-button:disabled,
+#add-all-food-button:disabled,
+#button-add-giant-horse:disabled{
+	filter:grayscale(1);
+	opacity:.38 !important;
+	cursor:not-allowed;
+	box-shadow:none;
+}
+.item-list-toolbar #arrow-delete-button{
+	background-color:#a41f17 !important;
+	background-image:linear-gradient(to bottom,#ce271d,#a41f17) !important;
+	border:1px solid #871a13 !important;
+	color:#fff !important;
+	text-shadow:0 -1px 0 #72160f;
+	opacity:1 !important;
+}
+.item-list-toolbar #arrow-delete-button:hover:not(:disabled){
+	background-color:#bf261c !important;
+	background-image:linear-gradient(to bottom,#db2c20,#a52017) !important;
+	border-color:#871a13 !important;
+}
+.item-list-toolbar #arrow-delete-button:disabled{
+	background-image:none !important;
+	background-color:#6b2525 !important;
+	border-color:#7b2b2b !important;
+	color:rgba(255,255,255,.72) !important;
+	text-shadow:none;
+	opacity:1 !important;
+	cursor:default;
+}
+.list-section{position:relative}
+#add-item-button{margin-bottom:0}
 /* 按钮组顺序（按标注截图）：全选 → 添加/一键补齐 → 批量下拉/最大化数量 → 修复/升级 → 删除。
    仅用 order 重排，DOM 与显隐逻辑不变。 */
 #add-item-button #select-all-button{order:10}

@@ -61,10 +61,11 @@ CookEffect0
 0x41400000	0x3f800000 (stealth)
 */
 
-/* 通用马（各色野生马外观模板，游戏内无专名）的编号标签，避免界面直接显示原始 ID */
-BOTW_Data.Translations[6].items['GameRomHorse']='普通马';
+/* 通用马（各色野生马外观模板，游戏内无专名）的编号标签。
+   这些 ID 不是可放入背包的重要物品，必须与 Translations[6].items 分开保存。 */
+BOTW_Data.HORSE_LABELS={'GameRomHorse':'普通马'};
 for(var __botwHorseN=0; __botwHorseN<=23; __botwHorseN++){
 	var __botwHorseKey='GameRomHorse'+(__botwHorseN<10?'0'+__botwHorseN:''+__botwHorseN);
 	if(!BOTW_Data.Translations[6].items[__botwHorseKey])
-		BOTW_Data.Translations[6].items[__botwHorseKey]='普通马 '+( __botwHorseN<10?'0'+__botwHorseN:''+__botwHorseN);
+		BOTW_Data.HORSE_LABELS[__botwHorseKey]='普通马 '+( __botwHorseN<10?'0'+__botwHorseN:''+__botwHorseN);
 }

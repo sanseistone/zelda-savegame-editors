@@ -30,7 +30,7 @@ caches.keys().then(function(cacheNames){
 });
 
 var PRECACHE_ID='zelda-totk-editor';
-var PRECACHE_VERSION='v16';
+var PRECACHE_VERSION='v23';
 var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/','/savegame-editors/zelda-totk/index.html',
 	'/savegame-editors/zelda-totk/zelda-totk.css',
@@ -46,6 +46,7 @@ var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/zelda-totk.completism.js',
 	'/savegame-editors/zelda-totk/zelda-totk.coordinates.js',
 	'/savegame-editors/zelda-totk/zelda-totk.exp-calculator.js',
+	'/savegame-editors/zelda-totk/zelda-totk.hashes.js',
 	'/savegame-editors/zelda-totk/zelda-totk.locale.js',
 	'/savegame-editors/zelda-totk/zelda-totk.master.js',
 	'/savegame-editors/zelda-totk/zelda-totk.variables.js',

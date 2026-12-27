@@ -106,6 +106,80 @@ AutoBuilder.findFreeSlot=function(){
 	return -1;
 }
 
+/* 哈希表只保存 hash 和值，不保存类型；数组、向量、字符串、UInt64 的值才是指针，
+   Bool/Int/UInt/Enum/Float 等标量直接内联在哈希表中。类型来源为
+   zelda-totk.hashes.csv（运行前由 zelda-totk.hashes.js 提供）。
+   类型表未加载时中止操作；未收录的后续版本/Mod hash 按标量保留，避免误改，
+   不阻断自建/导入蓝图的删除。 */
+AutoBuilder._pointerHashSet=null;
+AutoBuilder._knownHashSet=null;
+AutoBuilder._getPointerHashSet=function(){
+	if(this._pointerHashSet)
+		return this._pointerHashSet;
+	if(typeof window==='undefined' || typeof window.ZELDA_HASHES_CSV!=='string')
+		return null;
+
+	var set={}, known={};
+	/* MetaData.SaveTypeHash 标记项本身保存的是元数据区指针，CSV 中不包含它 */
+	set[0xa3db7114]=true;
+	known[0xa3db7114]=true;
+	var lines=window.ZELDA_HASHES_CSV.split(/\r?\n/);
+	for(var i=0;i<lines.length;i++){
+		/* 哈希表中的部分 v1.4/扩展字段在 CSV 里以 "# hash;Type;名称" 注释保存，
+		   它们仍是合法存档字段，类型信息必须一并纳入指针判断。 */
+		var m=/^(?:#\s*)?([0-9a-fA-F]{8});([^;]+);/.exec(lines[i]);
+		if(m){
+			var hash=parseInt(m[1],16)>>>0;
+			known[hash]=true;
+			if(/Array|Vector|String|UInt64/.test(m[2]))
+				set[hash]=true;
+		}
+	}
+	this._pointerHashSet=set;
+	this._knownHashSet=known;
+	return set;
+};
+/* 收集需要随数据平移而修改的顶层指针。
+   mode='insert'：dataPos 之后的数据右移 shift，丢弃末尾 shift 字节；
+   mode='delete'：dataPos 开始的 shift 字节被移除，其后数据左移。 */
+AutoBuilder._collectPointerPatches=function(dataPos,N,mode,shift){
+	var pointerHashes=this._getPointerHashSet();
+	if(!pointerHashes)
+		return {ok:false,reason:'no-hash-types'};
+	var tableEnd=Variable.findHashTableEnd();
+	if(!tableEnd)
+		return {ok:false,reason:'no-hash-table-end'};
+
+	var patches=[];
+	var ignoredUnknown=0;
+	for(var ti=0x28; ti<tableEnd; ti+=8){
+		var hash=tempFile.readU32(ti)>>>0;
+		var v=tempFile.readU32(ti+4)>>>0;
+		if(!pointerHashes[hash]){
+			/* 标量值即使碰巧落在地址区间也不能修改。未知 hash 不属于类型表收录的
+			   指针字段，保持原值（可能是后续版本/Mod 的计数器碰巧等于文件偏移）。 */
+			if(!this._knownHashSet[hash] && v>=dataPos && v<N && (v&3)===0)
+				ignoredUnknown++;
+			continue;
+		}
+		if(v<dataPos || v>=N)
+			continue;
+		if((v&3)!==0)
+			return {ok:false,reason:'pointer-not-aligned',hash:hash};
+
+		if(mode==='insert'){
+			if(v>=N-shift)
+				return {ok:false,reason:'pointer-in-dropped-tail',hash:hash};
+			patches.push({pos:ti+4,old:v,delta:shift});
+		}else{
+			if(v<dataPos+shift)
+				return {ok:false,reason:'pointer-in-deleted-window',hash:hash};
+			patches.push({pos:ti+4,old:v,delta:-shift});
+		}
+	}
+	return {ok:true,patches:patches,ignoredUnknown:ignoredUnknown};
+};
+
 /* 在空存储槽新建蓝图（危险操作，必须做整段插入）。
    CombinedActorInfo 的序列化是 u32 count + 每条 (u32 len, bytes)；
    空槽 len=0、不占数据空间。旧代码直接在 len=0 处原地 write 6688 字节，
@@ -149,17 +223,11 @@ AutoBuilder.insertIntoEmptySlot=function(storageSlot, caiBytes){
 			if(u8[z]!==0) return fail('no-tail-slack');
 		}
 
-		/* 预扫描哈希表：所有越过 dataPos 的 4 字节对齐表项值都是数据指针，
-		   必须 +INS。若有指针落入将被丢弃的尾部窗口，说明布局异常，拒绝操作 */
-		var tableEnd=Variable.findHashTableEnd();
-		var patches=[];
-		for(var ti=0x28; ti<tableEnd; ti+=8){
-			var v=tempFile.readU32(ti+4)>>>0;
-			if(v>=dataPos && v<N && (v&3)===0){
-				if(v>N-INS) return fail('pointer-in-dropped-tail');
-				patches.push({pos:ti+4,old:v});
-			}
-		}
+		/* 只平移类型表确认过的指针；标量不得因数值碰巧落在地址区间而被修改 */
+		var scan=AutoBuilder._collectPointerPatches(dataPos,N,'insert',INS);
+		if(!scan.ok)
+			return fail(scan.reason);
+		var patches=scan.patches;
 
 		/* 构建新缓冲（等长）：前缀 + 新 CAI + 平移后的旧尾部（去掉末尾 INS 零字节） */
 		var neu=new Uint8Array(N);
@@ -169,7 +237,7 @@ AutoBuilder.insertIntoEmptySlot=function(storageSlot, caiBytes){
 		var dv=new DataView(neu.buffer);
 		dv.setUint32(target.lenPos,INS,true);
 		for(var k=0;k<patches.length;k++)
-			dv.setUint32(patches[k].pos,patches[k].old+INS,true);
+			dv.setUint32(patches[k].pos,patches[k].old+patches[k].delta,true);
 
 		/* 一次性切换缓冲；此后所有读取都基于新布局 */
 		tempFile._u8array=neu;
@@ -221,16 +289,11 @@ AutoBuilder.deleteStorageSlot=function(storageSlot){
 		var len=target.len;
 		var dataPos=target.dataPos;
 
-		/* 防御：哈希表中不允许存在指向被删除 CAI 数据窗口内部的顶层变量指针 */
-		var tableEnd=Variable.findHashTableEnd();
-		var patches=[];
-		for(var ti=0x28; ti<tableEnd; ti+=8){
-			var v=tempFile.readU32(ti+4)>>>0;
-			if(v>=dataPos && v<N && (v&3)===0){
-				if(v<dataPos+len) return fail('pointer-in-deleted-window');
-				patches.push({pos:ti+4,old:v});
-			}
-		}
+		/* 只平移类型表确认过的指针，并拒绝指向被删窗口或未知类型的疑似指针 */
+		var scan=AutoBuilder._collectPointerPatches(dataPos,N,'delete',len);
+		if(!scan.ok)
+			return fail(scan.reason);
+		var patches=scan.patches;
 
 		/* 等长新缓冲：前缀 + 左移后的旧尾部，末尾留 len 个零字节 */
 		var neu=new Uint8Array(N);
@@ -239,7 +302,7 @@ AutoBuilder.deleteStorageSlot=function(storageSlot){
 		var dv=new DataView(neu.buffer);
 		dv.setUint32(target.lenPos,0,true);
 		for(var k=0;k<patches.length;k++)
-			dv.setUint32(patches[k].pos,patches[k].old-len,true);
+			dv.setUint32(patches[k].pos,patches[k].old+patches[k].delta,true);
 
 		tempFile._u8array=neu;
 		tempFile._dataView=dv;
@@ -367,7 +430,7 @@ AutoBuilder.describeLogical=function(logicalIndex){
 };
 
 /* 重建 30 个下拉选项文本：编号 + 收藏星 + 部件摘要 / 空槽标记 */
-AutoBuilder.refreshOptionLabels=function(){
+AutoBuilder.refreshOptionLabels=function(justDeletedLogical){
 	var sel=document.getElementById('select-autobuilder-index');
 	if(!sel || !SavegameEditor.Offsets)
 		return;
@@ -379,6 +442,7 @@ AutoBuilder.refreshOptionLabels=function(){
 	var emptyText=AutoBuilder._t('Empty slot','empty');
 	var partsUnit=AutoBuilder._t('parts unit','parts');
 	var etcText=AutoBuilder._t('etc','etc');
+	var deletedText=AutoBuilder._t('Deleted, not saved yet','deleted, not saved yet');
 	Array.prototype.forEach.call(sel.options, function(opt, i){
 		var num=(i<9?'0':'')+(i+1);
 		var storage=indexes.indexOf(i);
@@ -395,16 +459,21 @@ AutoBuilder.refreshOptionLabels=function(){
 				return AutoBuilder.actorLabel(e.id)+' ×'+e.count+' ('+e.id+')';
 			}).join('\n');
 		}else{
-			text+=' · '+emptyText;
-			opt.title='';
+				text+=' · '+emptyText;
+				if(justDeletedLogical===i){
+					text+=' · '+deletedText;
+					opt.title=deletedText;
+				}else{
+					opt.title='';
+				}
 		}
 		opt.textContent=text;
 	});
-	AutoBuilder.updateSelectedSummary();
+		AutoBuilder.updateSelectedSummary(justDeletedLogical);
 };
 
 /* 下拉下方的完整部件清单 */
-AutoBuilder.updateSelectedSummary=function(){
+AutoBuilder.updateSelectedSummary=function(justDeletedLogical){
 	var box=document.getElementById('autobuilder-summary');
 	if(!box)
 		return;
@@ -417,6 +486,8 @@ AutoBuilder.updateSelectedSummary=function(){
 	box.textContent='';
 	if(!desc || desc.total===0){
 		box.textContent='# '+num+' · '+AutoBuilder._t('Empty slot','empty');
+		if(justDeletedLogical===i)
+			box.textContent+=' · '+AutoBuilder._t('Deleted, not saved yet','deleted, not saved yet');
 		return;
 	}
 	var partsUnit=AutoBuilder._t('parts unit','parts');

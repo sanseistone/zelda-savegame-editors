@@ -631,7 +631,7 @@ SavegameEditor={
 			if(equipIndex.value[0]===-1){
 				equipIndex.value[0]=0;
 				equipIndex.save();
-				UI.toast('Fixed arrows equip index');
+				UI.toast(_('Fixed arrows equip index'));
 			}
 			this.refreshAddArrowsButton();
 		}
@@ -1928,7 +1928,8 @@ SavegameEditor={
 				}catch(e){
 					console.error('reload after cai delete failed', e);
 				}
-				try{ AutoBuilder.refreshOptionLabels(); }catch(e){}
+				/* 明确把本次删除的逻辑栏位标为“空槽 · 已删除（尚未保存）”，避免误以为未删除 */
+				try{ AutoBuilder.refreshOptionLabels(selectedIndex); }catch(e){}
 				UI.toast(_('Blueprint #N deleted').replace('N', slotNumber), 'cai-delete-ok', 6000);
 			};
 

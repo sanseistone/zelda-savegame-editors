@@ -196,6 +196,34 @@ var BOTW_I18N=(function(){
 "Bows"
 ],
 [
+"弓",
+"Bow"
+],
+[
+"箭矢",
+"Arrows"
+],
+[
+"添加箭矢",
+"Add arrows"
+],
+[
+"6 种箭矢均已存在，未添加新物品",
+"All 6 arrow types already exist, nothing was added"
+],
+[
+"已全部添加",
+"All added"
+],
+[
+"该分类已全部添加，未新增物品",
+"All items in this category have already been added, nothing was added"
+],
+[
+"添加弓",
+"Add bow"
+],
+[
 "盾牌",
 "Shields"
 ],

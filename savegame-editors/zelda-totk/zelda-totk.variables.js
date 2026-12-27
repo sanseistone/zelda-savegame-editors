@@ -22,7 +22,7 @@ function Struct(structId, variablesInfo, structArray){
 				throw new Error('Struct array variable['+i+'] is not an Array');
 			}
 			if(variablesInfo[i].label)
-				variable.setLabel(variablesInfo[i].label);
+				variable.setLabel((typeof Locale!=='undefined' && typeof Locale._==='function')? Locale._(variablesInfo[i].label) : variablesInfo[i].label);
 			this.variables.push(variable);
 		}
 	}
@@ -650,7 +650,7 @@ Variable._buildHtmlInput=function(variable, inputType, defaultValue, autosave, e
 				if(enumValues[i]===defaultValue)
 					found=true;
 				input.appendChild(
-					$('<option></option>').val(hash(enumValues[i])).html(enumValues[i]).get(0)
+					$('<option></option>').val(hash(enumValues[i])).html((typeof Locale!=='undefined' && typeof Locale._==='function')? Locale._(enumValues[i]) : enumValues[i]).get(0)
 				);
 			}
 		}

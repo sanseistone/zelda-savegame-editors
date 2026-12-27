@@ -91,10 +91,11 @@ CookEffect0
 0x41400000	0x3f800000 (stealth)
 */
 
-/* Generic wild horse coat templates (no proper names in-game): numbered labels */
-BOTW_Data_EN.Translations[6].items['GameRomHorse']='Horse';
+/* Generic wild horse coat templates (no proper names in-game): numbered labels.
+   Keep these lookup labels separate from the inventory item catalog. */
+BOTW_Data_EN.HORSE_LABELS={'GameRomHorse':'Horse'};
 for(var __botwHorseNEn=0; __botwHorseNEn<=23; __botwHorseNEn++){
 	var __botwHorseKeyEn='GameRomHorse'+(__botwHorseNEn<10?'0'+__botwHorseNEn:''+__botwHorseNEn);
 	if(!BOTW_Data_EN.Translations[6].items[__botwHorseKeyEn])
-		BOTW_Data_EN.Translations[6].items[__botwHorseKeyEn]='Horse '+( __botwHorseNEn<10?'0'+__botwHorseNEn:''+__botwHorseNEn);
+		BOTW_Data_EN.HORSE_LABELS[__botwHorseKeyEn]='Horse '+( __botwHorseNEn<10?'0'+__botwHorseNEn:''+__botwHorseNEn);
 }
