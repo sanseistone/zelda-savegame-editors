@@ -1328,3 +1328,14 @@ div[id^="container-"]{counter-reset:totk-row-index}
 #button-autobuilder-delete{
 	margin-left:2px;
 }
+
+/* 大师编辑器变量名中文辅助释义 */
+.master-var-zh{
+	display:block;
+	margin-top:1px;
+	font-size:11px;
+	line-height:1.35;
+	font-weight:normal;
+	color:#8a8f98;
+	word-break:break-all;
+}

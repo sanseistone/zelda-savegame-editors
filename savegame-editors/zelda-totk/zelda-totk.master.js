@@ -150,6 +150,16 @@ var TOTKMasterEditor=(function(){
 		var hashLabel=hashInfo.label || hashInfo.hashText;
 
 		tr.children[0].appendChild(label(fieldId, hashLabel+(typeof arrayIndex==='number'? ' ['+arrayIndex+']':'')));
+		/* 灰色中文辅助释义（基于原始哈希键名，不影响 label/hash/offset） */
+		if(window.MasterVarZh && MasterVarZh.enabled()){
+			var zhLabel=MasterVarZh.translate(hashInfo.hashText || hashLabel);
+			if(zhLabel){
+				var zhDiv=document.createElement('div');
+				zhDiv.className='master-var-zh';
+				zhDiv.textContent=zhLabel+(typeof arrayIndex==='number'? ' ['+arrayIndex+']':'');
+				tr.children[0].appendChild(zhDiv);
+			}
+		}
 		tr.children[0].title='Hash: '+hashInfo.hashHex+' - Offset: '+Variable.toHexString(hashInfo.offset);
 		tr.children[1].className='text-right';
 
@@ -413,7 +423,15 @@ var TOTKMasterEditor=(function(){
 
 			if(regexFilter){
 				filteredHashes=hashes.filter(function(a){
-					return regexFilter.test(a.hashText) || (a.label && regexFilter.test(a.label));
+					if(regexFilter.test(a.hashText) || (a.label && regexFilter.test(a.label)))
+						return true;
+					/* 中文释义也参与搜索 */
+					if(window.MasterVarZh && MasterVarZh.enabled()){
+						var zhMatch=MasterVarZh.translate(a.hashText);
+						if(zhMatch && regexFilter.test(zhMatch))
+							return true;
+					}
+					return false;
 				});
 			}else{
 				filteredHashes=hashes;
@@ -560,3 +578,10 @@ var TOTKMasterEditor=(function(){
 		}
 	}
 }());
+
+/* 切换语言后若大师列表已生成，重绘当前页以显示/隐藏中文释义 */
+document.addEventListener('locale-applied', function(){
+	if(window.TOTKMasterEditor && typeof TOTKMasterEditor.setPage==='function' && TOTKMasterEditor.nPages){
+		TOTKMasterEditor.setPage(TOTKMasterEditor.currentPage || 0);
+	}
+});

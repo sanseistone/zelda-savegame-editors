@@ -991,6 +991,11 @@ var BOTW_I18N=(function(){
 				SavegameEditor.refreshLanguage();
 
 			_applyEverything();
+
+			/* 通知动态列表（如大师编辑器）重绘语言相关内容 */
+			try{
+				document.dispatchEvent(new CustomEvent('botw-lang-changed', {detail:{lang:_lang}}));
+			}catch(e){}
 		}
 	};
 })();

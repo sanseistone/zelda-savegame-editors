@@ -32,6 +32,18 @@ const STRING256_ARRAY=18;
 
 
 
+/* 在变量名单元格下追加灰色中文释义（原始键名保持不变） */
+function appendMasterZh(cell, rawName){
+	if(!window.MasterVarZh || !MasterVarZh.enabled())
+		return;
+	var zh=MasterVarZh.translate(rawName);
+	if(!zh)
+		return;
+	var div=document.createElement('div');
+	div.className='master-var-zh';
+	div.textContent=zh;
+	cell.appendChild(div);
+}
 function addEditorRow(container, left, right){
 	var tr=document.createElement('tr');
 	tr.appendChild(document.createElement('td'));
@@ -40,9 +52,11 @@ function addEditorRow(container, left, right){
 	tr.children[1].className='text-right';
 	if(right){
 		tr.children[0].appendChild(label(right.id, left));
+		appendMasterZh(tr.children[0], left);
 		tr.children[1].appendChild(right);
 	}else{
 		tr.children[0].innerHTML=left;
+		appendMasterZh(tr.children[0], left);
 	}
 	container.appendChild(tr);
 }
@@ -213,7 +227,9 @@ var BOTWMasterEditor=(function(){
 			if(regexFilter){
 				findHashesIn={};
 				for(var hash in HASHES){
-					if(regexFilter.test(HASHES[hash][1])){
+					var hashName=HASHES[hash][1];
+					var zhName=window.MasterVarZh ? MasterVarZh.translate(hashName) : null;
+					if(regexFilter.test(hashName) || (zhName && regexFilter.test(zhName))){
 						findHashesIn[hash]=true;
 					}
 				}
@@ -300,3 +316,10 @@ var BOTWMasterEditor=(function(){
 		}
 	}
 }());
+
+/* 切换中/英文后，若列表已生成则重绘当前页，刷新中文释义行 */
+document.addEventListener('botw-lang-changed', function(){
+	if(window.BOTWMasterEditor && BOTWMasterEditor.filteredHashes && BOTWMasterEditor.nPages){
+		BOTWMasterEditor.setPage(BOTWMasterEditor.currentPage || 0);
+	}
+});
