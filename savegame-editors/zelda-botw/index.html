@@ -7,13 +7,13 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, wii u, zelda, breath of the wild, botw, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122601" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122605" media="all"/>
 	<script type="text/javascript" src="../savegame-editor.js?v=2026122562"></script>
-	<script type="text/javascript" src="./zelda-botw.js?v=2026122602"></script>
-	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122562"></script>
-	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.js?v=2026122609"></script>
+	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122604"></script>
+	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122604"></script>
 	<script type="text/javascript" src="./zelda-botw.durability.js?v=2026122562"></script>
-	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122562"></script>
+	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122607"></script>
 	<script type="text/javascript" src="./zelda-botw.locations.js?v=2026122562"></script>
 	<script type="text/javascript" src="./zelda-botw.icons.js?v=2026122562"></script>
 	<script type="text/javascript" src="./zelda-botw.master.js?v=2026122562"></script>
@@ -395,53 +395,134 @@
 		<button id="add-all-food-button" type="button" style="display:none" onclick="SavegameEditor.addAllTopFoods()">一键补齐顶级料理</button>
 		<button id="batch-delete-button" type="button" style="display:none" onclick="SavegameEditor.deleteSelected()">删除所选</button>
 	</div>
-	<!-- TAB: HORSES -->
+	<!-- TAB: HORSES（布局参考王国之泪：顶部状态栏 + 序号/勾选/名称 + 右侧两列编辑区） -->
 	<div id="tab-horses">
 		<h3 class="border-blue">马匹</h3>
-		<div class="row"><div class="twelve columns">马匹 #1</div></div>
-		<div class="row" id="row-horse0">
-			<div class="three columns"><select id="select-horse0-type"></select></div>
-			<div class="three columns"><input type="text" id="input-horse0-name" /></div>
-			<div class="three columns"><select id="select-horse0-saddles"></select></div>
-			<div class="three columns"><select id="select-horse0-reins"></select></div>
+
+		<!-- 状态栏表头：与各行栅格严格对齐 -->
+		<div class="row row-items-header horse-header">
+			<div class="columns c1 row-index-header"><span>序号</span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" id="horse-select-all" class="row-select horse-select-all" onchange="SavegameEditor.toggleAllHorses(this.checked)" title="全选" /></div>
+			<div class="columns c1 horse-icon-col"></div>
+			<div class="columns c5 horse-identity-head">马匹名称</div>
+			<div class="columns c4 header-inputs horse-header-fields">
+				<span>名字</span><span>类型</span><span>马鞍</span><span>缰绳</span>
+			</div>
 		</div>
-		<div class="row"><div class="twelve columns">马匹 #2</div></div>
-		<div class="row" id="row-horse1">
-			<div class="three columns"><select id="select-horse1-type"></select></div>
-			<div class="three columns"><input type="text" id="input-horse1-name" /></div>
-			<div class="three columns"><select id="select-horse1-saddles"></select></div>
-			<div class="three columns"><select id="select-horse1-reins"></select></div>
+
+		<div class="row row-items horse-row" id="row-horse0" data-horse-slot="0">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="1"></span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" class="row-select horse-check" onchange="SavegameEditor.onHorseCheckChange()" /></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed" id="horse-breed0"></span>
+				<span class="horse-given" id="horse-given0"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs">
+					<div class="row-inputs-cell"><input type="text" id="input-horse0-name" /></div>
+					<div class="row-inputs-cell"><select id="select-horse0-type"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse0-saddles"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse0-reins"></select></div>
+				</div>
+			</div>
 		</div>
-		<div class="row"><div class="twelve columns">马匹 #3</div></div>
-		<div class="row" id="row-horse2">
-			<div class="three columns"><select id="select-horse2-type"></select></div>
-			<div class="three columns"><input type="text" id="input-horse2-name" /></div>
-			<div class="three columns"><select id="select-horse2-saddles"></select></div>
-			<div class="three columns"><select id="select-horse2-reins"></select></div>
+		<div class="row row-items horse-row" id="row-horse1" data-horse-slot="1">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="2"></span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" class="row-select horse-check" onchange="SavegameEditor.onHorseCheckChange()" /></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed" id="horse-breed1"></span>
+				<span class="horse-given" id="horse-given1"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs">
+					<div class="row-inputs-cell"><input type="text" id="input-horse1-name" /></div>
+					<div class="row-inputs-cell"><select id="select-horse1-type"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse1-saddles"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse1-reins"></select></div>
+				</div>
+			</div>
 		</div>
-		<div class="row"><div class="twelve columns">马匹 #4</div></div>
-		<div class="row" id="row-horse3">
-			<div class="three columns"><select id="select-horse3-type"></select></div>
-			<div class="three columns"><input type="text" id="input-horse3-name" /></div>
-			<div class="three columns"><select id="select-horse3-saddles"></select></div>
-			<div class="three columns"><select id="select-horse3-reins"></select></div>
+		<div class="row row-items horse-row" id="row-horse2" data-horse-slot="2">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="3"></span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" class="row-select horse-check" onchange="SavegameEditor.onHorseCheckChange()" /></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed" id="horse-breed2"></span>
+				<span class="horse-given" id="horse-given2"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs">
+					<div class="row-inputs-cell"><input type="text" id="input-horse2-name" /></div>
+					<div class="row-inputs-cell"><select id="select-horse2-type"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse2-saddles"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse2-reins"></select></div>
+				</div>
+			</div>
 		</div>
-		<div class="row"><div class="twelve columns">马匹 #5</div></div>
-		<div class="row" id="row-horse4">
-			<div class="three columns"><select id="select-horse4-type"></select></div>
-			<div class="three columns"><input type="text" id="input-horse4-name" /></div>
-			<div class="three columns"><select id="select-horse4-saddles"></select></div>
-			<div class="three columns"><select id="select-horse4-reins"></select></div>
+		<div class="row row-items horse-row" id="row-horse3" data-horse-slot="3">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="4"></span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" class="row-select horse-check" onchange="SavegameEditor.onHorseCheckChange()" /></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed" id="horse-breed3"></span>
+				<span class="horse-given" id="horse-given3"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs">
+					<div class="row-inputs-cell"><input type="text" id="input-horse3-name" /></div>
+					<div class="row-inputs-cell"><select id="select-horse3-type"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse3-saddles"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse3-reins"></select></div>
+				</div>
+			</div>
 		</div>
-		<div class="row"><div class="twelve columns">未驯服的马</div></div>
-		<div class="row" id="row-horse5">
-			<div class="three columns end"><select id="select-horse5-type"></select></div>
+		<div class="row row-items horse-row" id="row-horse4" data-horse-slot="4">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="5"></span></div>
+			<div class="columns c1 row-select-cell"><input type="checkbox" class="row-select horse-check" onchange="SavegameEditor.onHorseCheckChange()" /></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed" id="horse-breed4"></span>
+				<span class="horse-given" id="horse-given4"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs">
+					<div class="row-inputs-cell"><input type="text" id="input-horse4-name" /></div>
+					<div class="row-inputs-cell"><select id="select-horse4-type"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse4-saddles"></select></div>
+					<div class="row-inputs-cell"><select id="select-horse4-reins"></select></div>
+				</div>
+			</div>
 		</div>
-		<div class="row">
+
+		<div class="row row-items horse-row horse-row-untamed" id="row-horse5" data-horse-slot="5">
+			<div class="columns c1 row-index-cell"><span class="horse-index-num" data-n="6"></span></div>
+			<div class="columns c1"></div>
+			<div class="columns c1 horse-icon-cell"><i class="tab-icon horses"></i></div>
+			<div class="columns c5 horse-identity-cell">
+				<span class="horse-breed">未驯服的马</span>
+				<span class="horse-given"></span>
+			</div>
+			<div class="columns c4">
+				<div class="row-inputs horse-untamed-inputs">
+					<div class="row-inputs-cell"><select id="select-horse5-type"></select></div>
+				</div>
+			</div>
+		</div>
+
+		<div class="row horse-coords-row">
 			<div class="six columns"><label for="float-pos-x-horse">当前马匹坐标（XYZ）</label></div>
 			<div class="two columns"><input id="float-pos-x-horse" class="full-width" type="text" /></div>
 			<div class="two columns"><input id="float-pos-y-horse" class="full-width" type="text" /></div>
 			<div class="two columns"><input id="float-pos-z-horse" class="full-width" type="text" /></div>
+		</div>
+
+		<!-- 底部工具条：全选 / 添加马（默认即巨大马） / 删除所选 -->
+		<div id="horse-toolbar">
+			<button type="button" id="horse-toolbar-select-all" onclick="SavegameEditor.selectAllHorses()">全选</button>
+			<button type="button" id="button-add-giant-horse" onclick="SavegameEditor.addGiantHorse()">添加马</button>
+			<button type="button" id="horse-delete-selected" class="horse-delete-btn" onclick="SavegameEditor.deleteSelectedHorses()" disabled>删除所选</button>
 		</div>
 	</div>
 

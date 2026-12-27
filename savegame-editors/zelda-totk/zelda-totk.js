@@ -6,6 +6,153 @@
 
 var currentEditingItem;
 
+/*
+	Blueprint preview is provided by the third-party service blehditor.ssmvc.org.
+	When the service is unreachable, directly navigating the popup leaves it hanging
+	on about:blank. We instead write a self-contained loader page into the popup that
+	probes the host and shows a fallback panel (retry / force open / download .cai).
+*/
+var BlueprintPreview={
+	SERVICE_ORIGIN:'https://blehditor.ssmvc.org',
+	HYRULE_URL:'https://www.hyruleworks.com/',
+	PING_TIMEOUT:9000,
+
+	texts:function(){
+		var t=function(key, fallback){ return (typeof _==='function')? _(key) : fallback; };
+		return {
+			preparing:t('Preparing blueprint preview','Preparing blueprint preview...'),
+			connecting:t('Connecting to blueprint preview','Connecting to third-party blueprint viewer...'),
+			unavailable:t('Blueprint preview service unavailable','Blueprint preview service unavailable'),
+			description:t('Preview service unreachable description','The third-party preview service blehditor.ssmvc.org is unreachable.'),
+			retry:t('Retry','Retry'),
+			openAnyway:t('Open preview directly','Open preview anyway'),
+			downloadCai:t('Download .cai blueprint','Download .cai blueprint'),
+			hyrule:t('Visit HyruleWorks','Visit HyruleWorks')
+		};
+	},
+
+	waitingHtml:function(title){
+		return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+			+'<title>'+title.replace(/[<>&"]/g,'')+'</title>'
+			+'<style>html,body{margin:0;height:100%;background:#14201c;color:#dfe8e3;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}'
+			+'.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}'
+			+'.spin{width:42px;height:42px;border:4px solid rgba(255,255,255,.15);border-top-color:#6fc3a8;border-radius:50%;animation:bpspin 1s linear infinite}'
+			+'@keyframes bpspin{to{transform:rotate(360deg)}}'
+			+'p{margin:0;font-size:15px;opacity:.85}</style></head>'
+			+'<body><div class="wrap"><div class="spin"></div><p>'+title+'</p></div></body></html>';
+	},
+
+	buildPage:function(cfg){
+		var configJson=JSON.stringify({
+			viewerUrl:cfg.viewerUrl,
+			origin:cfg.origin,
+			caiBase64:cfg.caiBase64||'',
+			caiFileName:cfg.caiFileName||'blueprint.cai',
+			pingTimeout:BlueprintPreview.PING_TIMEOUT,
+			t:cfg.texts,
+			hyruleUrl:BlueprintPreview.HYRULE_URL
+		});
+		return [
+			'<!DOCTYPE html>',
+			'<html lang="zh-CN"><head><meta charset="utf-8">',
+			'<meta name="viewport" content="width=device-width,initial-scale=1">',
+			'<title>Blueprint Preview</title>',
+			'<style>',
+			'html,body{margin:0;min-height:100%;background:#14201c;color:#dfe8e3;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}',
+			'body{display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}',
+			'.card{width:100%;max-width:560px;background:#1c2b25;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:30px 28px;box-shadow:0 18px 50px rgba(0,0,0,.45)}',
+			'.spin{width:40px;height:40px;margin:0 auto 16px;border:4px solid rgba(255,255,255,.15);border-top-color:#6fc3a8;border-radius:50%;animation:bpspin 1s linear infinite}',
+			'@keyframes bpspin{to{transform:rotate(360deg)}}',
+			'h2{margin:0 0 10px;font-size:19px;text-align:center}',
+			'.desc{margin:0 0 22px;font-size:14px;line-height:1.7;opacity:.82;text-align:center}',
+			'.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}',
+			'button,a.btn{appearance:none;border:1px solid rgba(255,255,255,.18);background:#263831;color:#eef5f1;font:inherit;font-size:14px;padding:10px 16px;border-radius:9px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}',
+			'button:hover,a.btn:hover{background:#31473e}',
+			'a.primary,button.primary{background:#2f7d63;border-color:#3f9b7c}',
+			'a.primary:hover,button.primary:hover{background:#3a9175}',
+			'.note{margin-top:18px;text-align:center;font-size:12px;opacity:.55;line-height:1.6}',
+			'.note a{color:#8fd3bd}',
+			'[hidden]{display:none!important}',
+			'</style></head><body>',
+			'<div class="card">',
+			'  <div id="panel-loading">',
+			'    <div class="spin"></div>',
+			'    <h2 id="loading-title"></h2>',
+			'    <p class="desc" id="loading-text"></p>',
+			'  </div>',
+			'  <div id="panel-error" hidden>',
+			'    <h2 id="error-title"></h2>',
+			'    <p class="desc" id="error-desc"></p>',
+			'    <div class="actions">',
+			'      <button id="btn-retry" type="button"></button>',
+			'      <a id="btn-open" class="btn primary"></a>',
+			'      <button id="btn-cai" class="primary" type="button"></button>',
+			'      <a id="btn-hyrule" class="btn" target="_blank" rel="noopener"></a>',
+			'    </div>',
+			'    <div class="note">blehditor.ssmvc.org · SuperSpazzy</div>',
+			'  </div>',
+			'</div>',
+			'<script>',
+			'(function(){',
+			'	var CFG='+configJson+';',
+			'	var $=function(id){return document.getElementById(id);};',
+			'	$("loading-title").textContent=CFG.t.connecting;',
+			'	$("loading-text").textContent=CFG.origin;',
+			'	$("error-title").textContent=CFG.t.unavailable;',
+			'	$("error-desc").textContent=CFG.t.description;',
+			'	$("btn-retry").textContent=CFG.t.retry;',
+			'	$("btn-open").textContent=CFG.t.openAnyway;',
+			'	$("btn-open").href=CFG.viewerUrl;',
+			'	$("btn-cai").textContent=CFG.t.downloadCai;',
+			'	$("btn-hyrule").textContent=CFG.t.hyrule;',
+			'	$("btn-hyrule").href=CFG.hyruleUrl;',
+			'	if(!CFG.caiBase64){ $("btn-cai").style.display="none"; }',
+			'	var loading=$("panel-loading"), errorPanel=$("panel-error");',
+			'	var finished=false, timer=null;',
+			'	function showError(){ loading.hidden=true; errorPanel.hidden=false; }',
+			'	function finish(ok){',
+			'		if(finished) return; finished=true;',
+			'		if(timer) clearTimeout(timer);',
+			'		if(ok){ window.location.replace(CFG.viewerUrl); } else { showError(); }',
+			'	}',
+			'	function attempt(){',
+			'		finished=false;',
+			'		errorPanel.hidden=true; loading.hidden=false;',
+			'		if(timer) clearTimeout(timer);',
+			'		timer=setTimeout(function(){ finish(false); }, CFG.pingTimeout||9000);',
+			'		if(!window.fetch){ finish(false); return; }',
+			'		try{',
+			'			var pingUrl=CFG.origin+"/?_ping="+Date.now();',
+			'			fetch(pingUrl,{mode:"no-cors",cache:"no-store",credentials:"omit"})',
+			'				.then(function(){ finish(true); })',
+			'				.catch(function(){ finish(false); });',
+			'		}catch(e){ finish(false); }',
+			'	}',
+			'	function b64ToBytes(b64){',
+			'		var bin=atob(b64), len=bin.length, bytes=new Uint8Array(len);',
+			'		for(var i=0;i<len;i++) bytes[i]=bin.charCodeAt(i);',
+			'		return bytes;',
+			'	}',
+			'	$("btn-retry").addEventListener("click", attempt);',
+			'	$("btn-cai").addEventListener("click", function(){',
+			'		if(!CFG.caiBase64) return;',
+			'		try{',
+			'			var blob=new Blob([b64ToBytes(CFG.caiBase64)],{type:"application/octet-stream"});',
+			'			var url=URL.createObjectURL(blob);',
+			'			var a=document.createElement("a");',
+			'			a.href=url; a.download=CFG.caiFileName;',
+			'			document.body.appendChild(a); a.click();',
+			'			setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 5000);',
+			'		}catch(e){}',
+			'	});',
+			'	attempt();',
+			'})();',
+			'<\/script>',
+			'</body></html>'
+		].join('\n');
+	}
+};
+
 SavegameEditor={
 	Name:'The legend of Zelda: Tears of the Kingdom',
 	Filename:['progress.sav','caption.sav'],
@@ -231,6 +378,13 @@ SavegameEditor={
 			var len=tempFile.readU32(offset);
 			offset+=4;
 			if(arrayIndex===i){
+				/* 安全护栏：目标条目现有长度必须容得下数据。
+				   空槽 len=0，原地写会打断后续长度链、损坏存档；
+				   新建槽必须走 AutoBuilder.insertIntoEmptySlot 整段插入。 */
+				if(!data || data.length>len){
+					console.error('writeBinary refused: target entry '+i+' len='+len+' < data '+(data?data.length:0)+' (use insertIntoEmptySlot for empty slots)');
+					return false;
+				}
 				tempFile.writeBytes(offset, data);
 				return true;
 			}
@@ -1586,44 +1740,145 @@ SavegameEditor={
 
 
 		/* autobuilder */
+		$('#select-autobuilder-index').on('change', function(){
+			AutoBuilder.updateSelectedSummary();
+		});
 		$('#input-file-autobuilder-import').on('change', function(evt){
-			autobuilderTempFile=new MarcFile(this.files[0], function(){
+			var importInput=this;
+			var importFile=importInput.files[0];
+			if(!importFile)
+				return;
+			/* 清空 value，否则再次选择同一个 .cai 不会触发 change */
+			try{ importInput.value=''; }catch(e){}
+			autobuilderTempFile=new MarcFile(importFile, function(){
 				var selectedIndex=parseInt(getValue('select-autobuilder-index'));
+				var importedAutobuilder=AutoBuilder.fromFile(autobuilderTempFile);
+				if(!importedAutobuilder){
+					UI.toast(_('Invalid .cai file'), 'cai-import-invalid', 7000);
+					return;
+				}
+
 				var autobuilderOld=AutoBuilder.readSingle(selectedIndex);
 				if(autobuilderOld){
-					var importedAutobuilder=AutoBuilder.fromFile(autobuilderTempFile);
-					if(importedAutobuilder){
-						importedAutobuilder._index=autobuilderOld._index;
-						importedAutobuilder.index=autobuilderOld.index;
-						importedAutobuilder.isFavorite=autobuilderOld.isFavorite;
-						importedAutobuilder.save();
-						UI.toast('Successfully imported schema at '+(selectedIndex+1));
-					}else{
-						UI.toast('Error while importing schema at '+(selectedIndex+1));
-					}
+					/* 覆盖所选的已有蓝图栏 */
+					importedAutobuilder._index=autobuilderOld._index;
+					importedAutobuilder.index=autobuilderOld.index;
+					importedAutobuilder.isFavorite=autobuilderOld.isFavorite;
+					importedAutobuilder.save();
+					UI.toast(_('Blueprint imported to slot N').replace('N', selectedIndex+1), 'cai-import-ok', 5000);
+					try{ AutoBuilder.refreshOptionLabels(); }catch(e){}
+					return;
 				}
+
+				/* 所选显示栏在存档中不存在（空槽）。
+				   空槽的 CombinedActorInfo 条目 len=0、不占数据空间，绝不能用
+				   writeBinary 原地写 6688 字节——会打断后续长度链，游戏无法读档。
+				   必须做整段插入并平移修补哈希表指针，然后用变换后的缓冲重载编辑器。 */
+				var freeSlot=AutoBuilder.findFreeSlot();
+				if(freeSlot===-1){
+					UI.toast(_('No free blueprint slot'), 'cai-import-full', 8000);
+					return;
+				}
+				var insertResult=AutoBuilder.insertIntoEmptySlot(freeSlot, importedAutobuilder.combinedActorInfo);
+				if(!insertResult || !insertResult.ok){
+					console.error('create blueprint in empty slot failed', insertResult);
+					UI.toast(_('Failed to create blueprint in empty slot; save was not modified')+(insertResult&&insertResult.reason?' ('+insertResult.reason+')':''), 'cai-import-error', 9000);
+					return;
+				}
+				/* 逻辑编号与相机：这些数组位于插入点之前，偏移未变 */
+				SavegameEditor.writeU32('AutoBuilder.Draft.Content.Index', freeSlot, selectedIndex);
+				SavegameEditor.writeVector3F('AutoBuilder.Draft.Content.CameraPos', freeSlot, importedAutobuilder.cameraPos);
+				SavegameEditor.writeVector3F('AutoBuilder.Draft.Content.CameraAt', freeSlot, importedAutobuilder.cameraAt);
+				try{
+					if(Variable.resetCache) Variable.resetCache();
+					var favVar=new Variable('AutoBuilder.Draft.Content.IsFavorite','BoolArray');
+					if(favVar.value && typeof favVar.value[freeSlot]==='boolean'){
+						favVar.value[freeSlot]=false;
+						favVar.save();
+					}
+				}catch(e){}
+				/* 用新缓冲重建全部编辑器状态/偏移缓存，避免旧对象在后续保存时写旧偏移 */
+				try{
+					_tempFileLoadFunction();
+				}catch(e){
+					console.error('reload after cai insert failed', e);
+				}
+				UI.toast(_('Blueprint created in empty slot N').replace('N', selectedIndex+1), 'cai-import-new', 7000);
 			});
 
 		});
 		$('#button-autobuilder-preview').on('click', function(evt){
 			var selectedIndex=parseInt(getValue('select-autobuilder-index'));
 			var autobuilder=AutoBuilder.readSingle(selectedIndex);
-			if(autobuilder){
-				fflate.gzip(
-					new Uint8Array(autobuilder.combinedActorInfo),
-					{level: 6},
-					function(err, data){
-						if(err){
-							console.error('fflate error: '+err);
-						}else{
-							var charData = data.reduce((value, char) => value + String.fromCharCode(char), '');
-							var base64String = btoa(charData);
-							console.log(base64String);
-							window.open('https://blehditor.ssmvc.org/?view=true&cai='+encodeURIComponent(base64String), '_blank', 'location=yes,height=570,width=520,scrollbars=yes,status=yes');
-						}
-					}
-				);
+			if(!autobuilder){
+				if(typeof UI!=='undefined' && UI.toast)
+					UI.toast(_('Please select a blueprint'), 'warn');
+				return;
 			}
+
+			/* 必须在点击手势内同步开窗；gzip 是异步的，回调里再 window.open 可能被拦截 */
+			var popup=window.open('', 'totk_blueprint_preview', 'popup=yes,location=yes,height=680,width=780,scrollbars=yes,status=yes');
+			if(!popup){
+				if(typeof UI!=='undefined' && UI.toast)
+					UI.toast(_('Popup blocked by browser'), 'warn');
+				return;
+			}
+			try{
+				popup.document.open();
+				popup.document.write(BlueprintPreview.waitingHtml(BlueprintPreview.texts().preparing));
+				popup.document.close();
+			}catch(e){ /* 同名窗口正停在跨域页面时不可写，后面改用导航 */ }
+
+			fflate.gzip(
+				new Uint8Array(autobuilder.combinedActorInfo),
+				{level: 6},
+				function(err, data){
+					if(err){
+						console.error('fflate error: '+err);
+						try{ if(popup && !popup.closed) popup.close(); }catch(e){}
+						if(typeof UI!=='undefined' && UI.toast)
+							UI.toast('fflate: '+err, 'error');
+						return;
+					}
+
+					var charData = data.reduce((value, char) => value + String.fromCharCode(char), '');
+					var base64String = btoa(charData);
+					var viewerUrl=BlueprintPreview.SERVICE_ORIGIN+'?view=true&cai='+encodeURIComponent(base64String);
+
+					/* 同时准备一份 .cai（含相机），供预览服务不可达时下载到本地使用 */
+					var caiBase64='';
+					try{
+						var caiFile=autobuilder.export();
+						var bytes=caiFile._u8array;
+						if(bytes && bytes.length){
+							var bin='';
+							for(var i=0;i<bytes.length;i+=0x8000)
+								bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000));
+							caiBase64=btoa(bin);
+						}
+					}catch(e){ console.error('cai export error: '+e); }
+
+					var pageHtml=BlueprintPreview.buildPage({
+						viewerUrl:viewerUrl,
+						origin:BlueprintPreview.SERVICE_ORIGIN.replace(/\/$/,''),
+						caiBase64:caiBase64,
+						caiFileName:'my_autobuilder_'+(autobuilder.index+1)+'.cai',
+						texts:BlueprintPreview.texts()
+					});
+
+					if(popup && !popup.closed){
+						try{
+							popup.document.open();
+							popup.document.write(pageHtml);
+							popup.document.close();
+							return;
+						}catch(e){ /* 跨域：直接让弹窗导航到预览地址 */ }
+						try{ popup.location.href=viewerUrl; }catch(e2){ window.open(viewerUrl,'_blank'); }
+					}else{
+						window.open(viewerUrl,'_blank');
+					}
+				}
+			);
 		});
 		$('#button-autobuilder-export').on('click', function(evt){
 			var selectedIndex=parseInt(getValue('select-autobuilder-index'));
@@ -1633,6 +1888,55 @@ SavegameEditor={
 		});
 		$('#button-autobuilder-import').on('click', function(evt){
 			$('#input-file-autobuilder-import').trigger('click');
+		});
+		$('#button-autobuilder-delete').on('click', function(evt){
+			var selectedIndex=parseInt(getValue('select-autobuilder-index'));
+			var autobuilder=AutoBuilder.readSingle(selectedIndex);
+			if(!autobuilder){
+				UI.toast(_('Blueprint slot N is empty').replace('N', selectedIndex+1), 'warn');
+				return;
+			}
+			var slotNumber=selectedIndex+1;
+			var doDelete=function(){
+				var storageSlot=autobuilder._index;
+
+				/* 安全压缩 CAI 条目并平移修补哈希指针；失败则存档未被修改 */
+				var delResult=AutoBuilder.deleteStorageSlot(storageSlot);
+				if(!delResult || !delResult.ok){
+					console.error('delete blueprint failed', delResult);
+					UI.toast(_('Failed to delete blueprint; save was not modified')+(delResult&&delResult.reason?' ('+delResult.reason+')':''), 'cai-delete-error', 9000);
+					return;
+				}
+
+				/* Index 置 -1（S32 空标记）、相机清零、取消收藏；这些数组在插入点之前，偏移未变 */
+				SavegameEditor.writeU32('AutoBuilder.Draft.Content.Index', storageSlot, 0xffffffff);
+				var zeroVec={x:0,y:0,z:0};
+				SavegameEditor.writeVector3F('AutoBuilder.Draft.Content.CameraPos', storageSlot, zeroVec);
+				SavegameEditor.writeVector3F('AutoBuilder.Draft.Content.CameraAt', storageSlot, zeroVec);
+				try{
+					if(Variable.resetCache) Variable.resetCache();
+					var favVar=new Variable('AutoBuilder.Draft.Content.IsFavorite','BoolArray');
+					if(favVar.value && typeof favVar.value[storageSlot]==='boolean'){
+						favVar.value[storageSlot]=false;
+						favVar.save();
+					}
+				}catch(e){}
+
+				/* 缓冲布局已变，必须完整重建编辑器状态/偏移缓存，避免后续保存写旧偏移 */
+				try{
+					_tempFileLoadFunction();
+				}catch(e){
+					console.error('reload after cai delete failed', e);
+				}
+				try{ AutoBuilder.refreshOptionLabels(); }catch(e){}
+				UI.toast(_('Blueprint #N deleted').replace('N', slotNumber), 'cai-delete-ok', 6000);
+			};
+
+			if(typeof UI==='undefined' || !UI.confirm){
+				doDelete();
+				return;
+			}
+			UI.confirm(_('Delete blueprint #N?').replace('N', slotNumber), doDelete);
 		});
 
 		/* experience */
@@ -1883,22 +2187,12 @@ SavegameEditor={
 
 
 
-		/* autobuilder favorites */
-		var autobuilderFavorites=new Variable('AutoBuilder.Draft.Content.IsFavorite', 'BoolArray');
-		var autobuilderIndexes=new Variable('AutoBuilder.Draft.Content.Index', 'IntArray');
-		$('#select-autobuilder-index option').each(function(i, elem){
-			var str;
-			if(i<9)
-				str='0'+(i+1);
-			else
-				str=(i+1).toString();
-
-			var realIndex=autobuilderIndexes.value.indexOf(i);
-			if(realIndex!==-1 && autobuilderFavorites.value[realIndex])
-				str+=' &#9733;';
-
-			$(elem).html(str);
-		});
+		/* autobuilder 下拉：编号 + 收藏星 + 蓝图部件摘要/空槽标记 */
+		try{
+			AutoBuilder.refreshOptionLabels();
+		}catch(e){
+			console.error('autobuilder labels error: '+e);
+		}
 
 
 

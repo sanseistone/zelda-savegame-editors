@@ -103,7 +103,7 @@ var Locale=(function(ui){
 					ui.toast('Unexpected error: can\'t download locale file', 'locale');
 					_setSelectLanguageStatus(true);
 				}
-				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122544';
+				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122649';
 				document.head.appendChild(script);
 			}
 		},

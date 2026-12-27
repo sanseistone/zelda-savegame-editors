@@ -73,21 +73,23 @@
     <code>savegame-editors-master</code> 与 <code>savegame-editors-1.4</code> 两份已同步）
   </div>
   <div class="badges">
-    <span class="badge">旷野之息 <b>?v=2026122558</b></span>
-    <span class="badge">王国之泪 <b>equipment v12 / totk.js v18 / batch v23</b></span>
+    <span class="badge">旷野之息 <b>js 2026122609 / css 2026122605 / locale 2026122607 / SW v15m</b></span>
+    <span class="badge">王国之泪 <b>totk.js v26 / equipment v12 / autobuilder v7 / css v12 / batch v34 / locale 49 / SW v16</b></span>
     <span class="badge">语言：<b>中文（简体）+ 英文</b></span>
-    <span class="badge">验收：<b>node --check + Selenium 实测 + 镜像 diff</b></span>
+    <span class="badge">验收：<b>node --check + 真实 Chrome CDP 端到端 + 导出重载回归 + 下载事件计数</b></span>
+    <span class="badge">更新：<b>2026-12-27（覆盖至第 17 轮改动）</b></span>
   </div>
 </header>
 
 <h2>一、总体结论</h2>
 <div class="cards">
   <div class="card"><div class="n">2</div><div class="l">项目（旷野之息 / 王国之泪）保持一致交互与排版</div></div>
-  <div class="card"><div class="n">17</div><div class="l">旷野之息新增 / 修改功能点</div></div>
-  <div class="card"><div class="n">14</div><div class="l">王国之泪新增 / 修改功能点</div></div>
+  <div class="card"><div class="n">21</div><div class="l">旷野之息对比条目（新增 / 修改 / 缺陷修复）</div></div>
+  <div class="card"><div class="n">18</div><div class="l">王国之泪对比条目（含蓝图删除与安全修复）</div></div>
   <div class="card"><div class="n">1</div><div class="l">明确未实现需求（旷野之息「袋子大小」）</div></div>
 </div>
-<p class="mute">原版是纯手动编辑：只提供物品选择、数值输入与少量一键工具，界面为英文；本轮的改动集中在「中文界面」「数值语义明确化」「批量操作」「完成度/履历可视化」「本地 file:// 可用性」五个方向。</p>
+<p class="mute">原版是纯手动编辑：只提供物品选择、数值输入与少量一键工具，界面为英文；本轮的改动集中在「中文界面」「数值语义明确化」「批量操作」「完成度/履历可视化」「本地 file:// 可用性」，以及 2026-12-26/27 追加的「马匹页列表化与批量管理」「装备完整复制」「王国之泪蓝图部件标注/安全新建/删除」「保存流程缺陷修复」等方向。</p>
+<div class="note">2026-12-27 增补：旷野之息马匹页按王国之泪样式整体重构（状态栏表头 + 序号/勾选/图标/名称卡 + 两列编辑区 + 底部工具条），武器/弓箭/盾牌行菜单恢复并增强「复制」，并修复点一次「保存更改」弹出两个保存框的缺陷；王国之泪新增蓝图删除（安全逆压缩 + 指针平移）与紧凑单行工具条，并修复蓝图空槽新建可能写坏存档的严重问题（详见下文对应条目）。</div>
 
 <h2>二、旷野之息（zelda-botw）</h2>
 <table>
@@ -136,7 +138,32 @@
     <tr>
       <td class="k">物品行功能菜单</td>
       <td class="old">「复制」+「删除」</td>
-      <td class="new"><span class="tag t-del">移除</span>删除「复制」，仅保留「删除」（含装备行的修复耐久度 / 无限耐久度）</td>
+      <td class="new"><span class="tag t-chg">演进</span>早期定制版曾移除「复制」仅留「删除」（装备行另含修复 / 无限耐久度）；<b>2026-12-27 应用户要求在武器 / 弓箭 / 盾牌菜单恢复「复制」并增强为整装备克隆</b>：连同名称、当前耐久（数量槽）、附加属性类型与加成数值一起写入末尾空槽，按各分类属性数组槽位正确映射（兼容三类装备在存档中交错排列），复制后自动重载并提示保存；材料 / 衣服等菜单仍只有「删除」。达到 <code>MAX_ITEMS=420</code> 上限时提示「物品栏已满，无法复制」</td>
+    </tr>
+    <tr>
+      <td class="k">底部按钮组排版</td>
+      <td class="old">按钮按 DOM 顺序排列，showTab 用内联 display:block 覆盖容器 flex，CSS order 分组失效</td>
+      <td class="new"><span class="tag t-fix">修复</span>按截图标注重排为五组并加视觉分隔：全选 → 添加物品 → 一键补齐（防具 / 材料 / 料理）→ 批量特性 / 染色 / 最大化数量 → 修复 / 耐久 / 升级 → 删除；showTab 可见时改为 display:flex，order 规则生效；按钮组保持吸底可横向滚动</td>
+    </tr>
+    <tr>
+      <td class="k">马匹页列表重构</td>
+      <td class="old">5 匹马横排散放：序号、名称、类型 / 马鞍 / 缰绳控件一行铺开，「添加巨大马」按钮在页顶，无勾选与批量能力</td>
+      <td class="new"><span class="tag t-new">新增</span>参照王国之泪马匹页改为列表式：顶部固定字段状态栏（序号 / 全选框 / 图标列 / 马匹名称 / 名字·类型·马鞍·缰绳两列表头）；每行 = 序号 + 勾选框 + 马图标 + 名称卡（粗体品种名 + 蓝色玩家马名「」），右侧两列网格编辑区；表头与五行五列坐标像素级对齐；未驯服马独立弱化行（单类型跨两列、无勾选）；坐标行保留；底部吸底工具条 = 全选 / 添加马 / 删除所选</td>
+    </tr>
+    <tr>
+      <td class="k">马匹批量删除</td>
+      <td class="old">只能逐匹改类型清空，无批量入口</td>
+      <td class="new"><span class="tag t-new">新增</span>行勾选 + 表头全选 / 半选（indeterminate）+ 行高亮，删除按钮按选中数启用；确认框显示数量，确认后清空该槽类型 / 名称 / 马鞍 / 缰绳 / 鬃毛五个 String64 字段并隐藏行；修复了公共库确认弹窗「接受」后不自动关闭的问题（回调内显式 close）；删除与复制均只改内存，保存导出后写回</td>
+    </tr>
+    <tr>
+      <td class="k">添加马与马种译名</td>
+      <td class="old">无添加马功能；24 种通用野生马类型（GameRomHorse00–23）在下拉与名称处显示原始 ID</td>
+      <td class="new"><span class="tag t-new">新增</span>工具条「添加马」在首个空登记槽默认添加<b>巨大马</b>（GameRomHorse00L + 巨马专用鬃毛 / 巨大马鞍 / 缰绳），槽满时提示改选类型；按钮名按用户要求为「添加马」；为 00–23 号通用马补「普通马 NN / Horse NN」中英编号标签（不覆盖伊波娜 / 皇家白马 / 巨大马 / 山神 / 骷髅马等已有专名）；名称卡品种名随中 / 英语言切换刷新</td>
+    </tr>
+    <tr>
+      <td class="k">保存更改（双弹窗缺陷修复）</td>
+      <td class="old">公共 <code>saveChanges()</code> 约定 <code>SavegameEditor.save()</code> 只回写内存、由公共层调用一次 <code>tempFile.save()</code> 下载；但 BotW 的 <code>save()</code> 内部额外调了一次 <code>tempFile.save()</code>（TotK 无此问题）</td>
+      <td class="new"><span class="tag t-fix">修复</span>一次点击「保存更改」实际触发两次文件下载，macOS / Chrome 连续弹两个原生「存储为」框，保存第一个后第二个又弹出。删除 BotW <code>save()</code> 内多余的 <code>tempFile.save()</code>，只保留 <code>_flushToBuffer()</code>，下载统一由公共流程执行一次；未改动公共库与 TotK。CDP 桩计数 + <code>Browser.downloadProgress</code> 实测：直存路径与首次免责弹窗（「我明白了」后）路径均只调用 / 下载 1 次，下载目录仅 1 个 game_data.sav</td>
     </tr>
     <tr>
       <td class="k">首页完成度</td>
@@ -246,9 +273,29 @@
       <td class="new"><span class="tag t-fix">修复</span>同样的 <code>&lt;script&gt;</code> 兜底（<code>zelda-totk.hashes.js</code>，1.63 MB），本地可正常列出 732 行变量；新增折叠式「使用说明」，并保留原 wiki「帮助」链接</td>
     </tr>
     <tr>
+      <td class="k">蓝图下拉部件标注</td>
+      <td class="old">30 个蓝图槽位只显示编号 / 原始 CAI 数据，无法知道每个蓝图由哪些部件构成</td>
+      <td class="new"><span class="tag t-new">新增</span>解析 CombinedActorInfo（<code>CmbAct</code> 头 + entryCount + 每条 280B 部件记录），下拉项标注为「01 ★ · N 个部件 木棍×3 木板×2…」，空槽显示「NN · 空槽」，悬停 title 给出完整部件清单，下方摘要行展示全文；处理 <code>SpObj_X_A_01</code> 与 <code>Obj_X_A_01</code> 两种部件 ID 前缀、<code>_Capsule</code> 归一化与简中材料名兜底，切换语言即时重绘</td>
+    </tr>
+    <tr>
+      <td class="k">蓝图空槽新建安全修复</td>
+      <td class="old">空 CAI 条目 len=0 不占数据空间，旧逻辑原地覆盖写入 6688 字节，会砸坏下一条目的长度前缀与后续变量，长度链断裂后<b>游戏拒读存档</b>（真实事故：用户存档无法打开）</td>
+      <td class="new"><span class="tag t-fix">修复</span>新增 <code>AutoBuilder.insertIntoEmptySlot</code>：校验空槽尾部零填充可丢弃后整段插入 6688B、平移后续数据，遍历 3 万余项哈希表把落入平移窗口的指针值 +6688（3 份真档零漏判 / 零误判），再完整重载编辑器状态；<code>writeBinary</code> 增加长度越界护栏。CDP 端到端验证插入 / 导入 / 保存 / 重载 / 覆盖回归，0 异常；事故副本不可修复，模拟器内 slot 原件确认完好并已指导恢复</td>
+    </tr>
+    <tr>
+      <td class="k">蓝图删除</td>
+      <td class="old">只能导入 / 覆盖，无法在编辑器内清空某个蓝图栏；游戏内删除后编辑器也无对应逆操作</td>
+      <td class="new"><span class="tag t-new">新增</span>蓝图行工具组新增红色「删除」按钮，删除下拉当前选中的蓝图（空槽仅 toast 提示、不弹窗）。实现为安全新建的严格逆操作 <code>AutoBuilder.deleteStorageSlot</code>：定位该槽 <code>u32 len + 6688B</code>，把后续字节整体左移压缩、目标长度前缀置 0、文件尾补零（总长度不变），哈希表中越过移动点的绝对指针统一 −6688；若发现指向被删数据窗口内部的指针则中止且不改存档。同步把 Index 置 −1、相机坐标清零、取消收藏，随后完整重载状态。二次确认弹窗（显示栏号），成功 / 失败 / 空槽均有中英提示。CDP 实测删中间槽与末尾槽：其余蓝图 6688B 逐字节不变、<code>checkValidSavegame()</code> 通过、导出重载持久化；取消路径不变；0 异常</td>
+    </tr>
+    <tr>
+      <td class="k">蓝图工具行排版</td>
+      <td class="old">四个按钮受全局 <code>.btn{min-width:120px}</code> 与下拉内联 430px 宽度挤压，删除按钮换行掉到第二行左侧</td>
+      <td class="new"><span class="tag t-chg">改进</span>工具行改为专用紧凑 flex 不换行布局：按钮缩到 66–87px（去 min-width、padding 5×10、字号 13、图标 14），下拉限宽 300px 可弹性收缩，极窄宽度横向滚动；顺序固定为 下拉 → 预览 → 导出 → 导入 → 删除（红色按钮在最右）。1269 / 1100 / 1024px 宽与中英文下实测五控件同一基线</td>
+    </tr>
+    <tr>
       <td class="k">提示文案</td>
       <td class="old">混合英文 / 未翻译的弹窗与 Toast</td>
-      <td class="new"><span class="tag t-chg">改进</span>删除确认、批量操作提示、余料字段名、说明文字全部中文化，并补齐中英词条</td>
+      <td class="new"><span class="tag t-chg">改进</span>删除确认、批量操作提示、余料字段名、说明文字、蓝图失败文案全部中文化，并补齐中英词条</td>
     </tr>
   </tbody>
 </table>
@@ -261,16 +308,18 @@
     <tr><td class="k">空列表处理</td><td class="old">空列表仍显示全选与批量按钮</td><td class="new">只有「增加物品」可见，其余批量按钮隐藏</td></tr>
     <tr><td class="k">修改计数</td><td class="old">无修改数量反馈</td><td class="new">批量操作后右下角 Toast 显示实际修改数量，重复操作显示 0</td></tr>
     <tr><td class="k">本地可用性</td><td class="old">大师编辑器依赖同源 fetch</td><td class="new">fetch 失败即回退到脚本加载，双击 <code>index.html</code> 也能用；无需搭本地服务器</td></tr>
-    <tr><td class="k">交付与校验</td><td class="old">—</td><td class="new">每次改动：<code>node --check</code> → Selenium + Firefox 无头实测（<code>file://</code> 加载真实存档）→ <code>rsync</code> 到 <code>savegame-editors-1.4</code> 并 <code>diff -r</code> 校验 → 递增资源 <code>?v= / ?version=</code> 版本号</td></tr>
+    <tr><td class="k">高风险写入护栏</td><td class="old">定长覆盖写，越界 / 空槽场景可砸断长度链（蓝图事故）</td><td class="new">王国之泪蓝图空槽改为整段插入 + 指针平移 + 重载状态，<code>writeBinary</code> 长度越界直接拒绝；旷野之息马匹删除 / 装备复制均按存档真实结构操作（连续数组 + 分类属性槽），并以「导出 → 重新载入」回归验证</td></tr>
+    <tr><td class="k">交付与校验</td><td class="old">—</td><td class="new">每次改动：<code>node --check</code> → 真实 Chrome + CDP 无头端到端（HTTP 本地服务注入 <code>FORCE_HTTPS=false</code> 绕过跳转、加载真实存档、几何 / 二进制 / 导出重载断言，0 异常）；早期轮次使用 Selenium + Firefox（<code>file://</code>）；按惯例递增资源 <code>?v= / ?version=</code> 与 Service Worker 缓存版本号</td></tr>
   </tbody>
 </table>
 
 <h2>五、验证方式与覆盖</h2>
 <ul class="limits">
-  <li><b>语法</b>：所有改动的 JS / locale 文件通过 <code>node --check</code>。</li>
-  <li><b>旷野之息</b>：Selenium + Firefox 无头，<code>file://</code> 加载真实存档 <code>game_data.sav</code>，覆盖耐久三按钮、英雄技能升级/降级、重要物品唯一性、全选与批量删除、完成度清除、图鉴一键解锁/清除、排版像素级比对（同行元素纵坐标差 ≤7px）。</li>
-  <li><b>王国之泪</b>：启动页示例存档，覆盖启动页中文化、重要物品上限、驿站点数联动、耐久三按钮、余料上限与自动填充、装备行说明、批量三态、大师编辑器兜底（人为让 fetch 抛错模拟 Chrome 的 <code>file://</code> 限制，两种浏览器路径均验证）。</li>
-  <li><b>存档关联</b>：清除/解锁类操作后检查内存存档缓冲（标记位、计数器）与 <code>_flushToBuffer()</code> 写入结果，确保保存文件后游戏内生效。</li>
+  <li><b>语法</b>：所有改动的 JS / locale / Service Worker 文件通过 <code>node --check</code>。</li>
+  <li><b>旷野之息（早期轮次）</b>：Selenium + Firefox 无头，<code>file://</code> 加载真实存档 <code>game_data.sav</code>，覆盖耐久三按钮、英雄技能升级/降级、重要物品唯一性、全选与批量删除、完成度清除、图鉴一键解锁/清除、排版像素级比对（同行元素纵坐标差 ≤7px）。</li>
+  <li><b>旷野之息（12-26/27 追加）</b>：真实 Chrome + CDP 无头加载样例存档，覆盖按钮组 order 实测排序；马匹列表五列坐标与表头完全一致（left 坐标数组逐列相等、序号中心对齐）、勾选 / 半选 / 全选三态、真实确认弹窗的接受与取消两条路径（弹窗与遮罩关闭、删除生效 / 取消保留）、添加马写入 00L 全套字段、通用马译名与中英切换；装备「复制」覆盖武器 / 弓 / 盾三类，验证名称 / 耐久 / FLAGS / FLAGSV 全等及分类槽位映射；导出 897160B 存档重新载入回归。保存流程专项：桩计数 + <code>Browser.downloadProgress</code> 证明点一次「保存更改」（含首次免责弹窗「我明白了」路径）只触发 1 次下载、只产出 1 个 game_data.sav。</li>
+  <li><b>王国之泪</b>：启动页示例存档，覆盖启动页中文化、重要物品上限、驿站点数联动、耐久三按钮、余料上限与自动填充、装备行说明、批量三态、大师编辑器兜底（人为让 fetch 抛错模拟 Chrome 的 <code>file://</code> 限制，两种浏览器路径均验证）。蓝图部分：Node 原型在多份真实存档上验证插入后长度链、全部指针平移零漏判 / 零误判、平移内容一致；CDP 真实 UI 覆盖两次空槽导入、保存导出、全新会话重载、覆盖导入回归与 <code>checkValidSavegame</code>。蓝图删除部分：CDP 实测删中间存储槽（#03）与末尾槽（#24），存活蓝图 6688B 载荷与删前逐字节相等、长度链与全哈希校验通过、导出重载后持久；确认 / 取消 / 空槽 toast 三条路径正确；工具行在 1269/1100/1024px 与中英文下几何断言五控件同一行。</li>
+  <li><b>存档关联</b>：清除/解锁 / 复制 / 删除类操作后检查内存存档缓冲（标记位、计数器、String64 字段、哈希指针）与 <code>_flushToBuffer()</code> 写入结果，确保保存文件后游戏内生效。</li>
 </ul>
 
 <h2>六、已知限制与待确认</h2>
@@ -280,11 +329,17 @@
   <li><b>余料默认最大值</b>取自 <code>FUSE_DURABILITY</code> 表（多数 25，少数 3/5/10，表内缺失按 25）。</li>
   <li><b>王国之泪部分可计数重要物品</b>（残旧地图 31、设计图石板 12、依盖队设计图 34）按整理值设定，若与游戏实际不符可再调整。</li>
   <li><b>大师编辑器</b>的哈希数据仍以 CSV 为源，额外生成的 <code>.js</code> 数据文件与原 CSV 内容完全一致（约 3.7 MB 增量），仅在首次打开大师编辑器时加载。</li>
+  <li><b>旷野之息马匹批量删除</b>采用「清空 5 个字符串字段 + 隐藏行」的空槽语义，不移动其它马的槽位；所有马匹 / 装备复制 / 删除 / 添加操作都只改内存，必须点「保存更改」导出的存档才会写回。</li>
+  <li><b>通用马类型译名</b>（GameRomHorse00–23）游戏内没有官方专名，报告中的「普通马 NN / Horse NN」是编辑器为可读化新增的编号标签，不代表官方毛色 / 品种名。</li>
+  <li><b>装备「复制」</b>可复制武器 / 弓 / 盾（含唯一装备），写入前请自行确认游戏对重复唯一装备的接受度；复制出的装备与原装备完全同属性，不做数量堆叠而是新增一个物品槽。</li>
+  <li><b>王国之泪蓝图事故</b>：若存档已被旧版空槽写入逻辑破坏（长度前缀被覆盖），该副本不可修复；需使用模拟器内未损坏的 slot 原件重做，已验证原件完好。</li>
+  <li><b>王国之泪蓝图删除</b>与其它编辑操作一样只改内存，需点「保存更改」导出后生效；删除采用整段压缩 + 指针平移（文件总长度不变），已用真实存档验证，但仍建议首次使用前备份存档。</li>
+  <li><b>旷野之息保存提示</b>：首次通过 http 打开时点「保存更改」会出现一次「风险自负 / 我明白了」免责提示，确认后写入 3 天 cookie，期间不再出现；<code>file://</code> 直接打开则不弹该提示。</li>
 </ol>
 
 <footer>
-  报告生成于 2026-12-25 · 覆盖范围：旷野之息 <code>zelda-botw</code>、王国之泪 <code>zelda-totk</code> 及镜像目录 <code>savegame-editors-1.4</code><br/>
-  原版指上游 <code>savegame-editors-master</code> 未修改状态；「本轮修改版」为当前两份目录的实际代码。
+  初版生成于 2026-12-25 · 最近更新 2026-12-27（覆盖至第 17 轮：第 11–15 轮蓝图部件标注 / 空槽安全修复、BotW 工具条重排、马匹页列表化与批量删除、添加马、装备复制；第 16 轮蓝图删除与工具行紧凑化；第 17 轮修复 BotW 双保存弹窗）<br/>
+  覆盖范围：旷野之息 <code>zelda-botw</code>、王国之泪 <code>zelda-totk</code>；原版指上游 <code>savegame-editors-master</code> 未修改状态，「修改版」为当前工作区实际代码。
 </footer>
 
 </div>

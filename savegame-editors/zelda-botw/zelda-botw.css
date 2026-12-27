@@ -114,6 +114,21 @@ tr:hover{background-color:#250e0e}
 	line-height:1.35;
 	white-space:nowrap;
 }
+/* 按钮组顺序（按标注截图）：全选 → 添加/一键补齐 → 批量下拉/最大化数量 → 修复/升级 → 删除。
+   仅用 order 重排，DOM 与显隐逻辑不变。 */
+#add-item-button #select-all-button{order:10}
+#add-item-button > button.with-icon{order:20}
+#add-item-button #add-all-armor-button,
+#add-item-button #add-all-materials-button,
+#add-item-button #add-all-food-button{order:30}
+#add-item-button #batch-modifier-wrap,
+#add-item-button #batch-color-wrap,
+#add-item-button #batch-maximize-button{order:40;margin-left:10px}
+#add-item-button #repair-durability-button,
+#add-item-button #default-durability-button,
+#add-item-button #maximize-durability-button,
+#add-item-button #upgrade-armor-button{order:50}
+#add-item-button #batch-delete-button{order:60}
 /* 批量修改特性/染色下拉 */
 .batch-modifier-wrap{flex:0 0 auto;display:inline-block;vertical-align:middle;margin:0}
 #add-item-button .batch-modifier-select{
@@ -796,6 +811,59 @@ button.no-text.with-icon:before{margin-right:0px}
 .header-inputs{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;font-size:90%;opacity:.85}
 .header-inputs.header-inputs-single span{grid-column:2 / 3}
 .header-inputs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== 马匹页（参考王国之泪马匹列表：状态栏表头 + 序号/勾选/名称 + 两列编辑区） ===== */
+.horse-header{padding-bottom:6px}
+.horse-header .horse-icon-col{text-align:center}
+.horse-header .row-index-header{text-align:center}
+/* 序号用伪元素 attr 输出，避免本地化文本遍历把裸数字“1”误替换成“1 颗心” */
+.horse-index-num{display:inline-block;width:100%;text-align:center;font-variant-numeric:tabular-nums;color:#8a8f98;user-select:none}
+.horse-index-num::before{content:attr(data-n)}
+.horse-icon-cell{display:flex;align-items:center;justify-content:center;min-height:32px}
+.horse-icon-cell .tab-icon{filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.horse-identity-head{color:#c9c2a8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.horse-identity-cell{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.horse-breed{font-weight:700;color:#f9f5da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.horse-given{font-size:85%;color:#8fb4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.horse-given:empty{display:none}
+.horse-given.has-name::before{content:'「';opacity:.75}
+.horse-given.has-name::after{content:'」';opacity:.75}
+.horse-row{transition:background-color .12s ease}
+.horse-row.selected{background-color:rgba(224,138,46,.18)}
+.horse-row-untamed{opacity:.82}
+.horse-row-untamed .horse-untamed-inputs{grid-template-columns:1fr 1fr}
+.horse-row-untamed .horse-untamed-inputs .row-inputs-cell{grid-column:1 / 3}
+.horse-coords-row{margin:10px 0 0}
+/* 马匹页底部工具条：与物品页 #add-item-button 同一套吸底样式 */
+#horse-toolbar{
+	position:sticky;
+	bottom:0;
+	z-index:20;
+	display:flex;
+	flex-flow:row nowrap;
+	align-items:center;
+	justify-content:safe center;
+	gap:6px;
+	overflow-x:auto;
+	margin:10px 0 0;
+	padding:7px 10px;
+	background:linear-gradient(to top,rgba(18,19,22,.98) 65%,rgba(18,19,22,.92));
+	border-top:1px solid rgba(255,255,255,.14);
+	box-shadow:0 -6px 18px rgba(0,0,0,.5);
+	border-radius:6px 6px 0 0;
+	backdrop-filter:blur(4px);
+	-webkit-backdrop-filter:blur(4px);
+}
+#horse-toolbar button{flex:0 0 auto;min-width:0;padding:5px 12px;font-size:13px;line-height:1.35;white-space:nowrap}
+#horse-toolbar #horse-delete-selected{
+	background-color:#a33;
+	background-image:linear-gradient(to bottom,#ce271d,#a41f17);
+	border:1px solid #a41f17;
+	color:#fff;
+	text-shadow:0 -1px 0 #a01d15;
+}
+#horse-toolbar #horse-delete-selected:hover{background-color:#bf261c;background-image:linear-gradient(to bottom,#db2c20,#a52017)}
+#horse-toolbar #horse-delete-selected:disabled{background-image:none;background-color:#a33;border-color:#a41f17;opacity:.55;cursor:default}
 
 /* 右下角提示（与王国之泪一致） */
 #toasts-container{position:fixed;bottom:10px;right:10px;z-index:1000}

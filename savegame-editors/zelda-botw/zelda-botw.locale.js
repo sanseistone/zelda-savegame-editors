@@ -553,7 +553,7 @@ var BOTW_I18N=(function(){
 ],
 [
 "未驯服的马",
-"Untammed horse"
+"Untamed horse"
 ],
 [
 "当前马匹坐标（XYZ）",
@@ -762,7 +762,8 @@ var BOTW_I18N=(function(){
 		["复制","Duplicate"],
 		["删除","Delete"],
 		["确定删除这件物品吗？","Delete this item?"],
-		["物品栏已满，无法复制","Inventory is full, cannot duplicate"]
+		["物品栏已满，无法复制","Inventory is full, cannot duplicate"],
+		["已复制装备，请点击“保存更改”写回存档","Equipment duplicated. Click \"Save changes\" to write it back to the save."]
 	]);
 
 	PAIRS=PAIRS.concat([
@@ -800,6 +801,34 @@ var BOTW_I18N=(function(){
 
 	PAIRS=PAIRS.concat([
 		["重要物品均已存在，未添加新物品","All key items already exist, nothing was added"]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["添加巨大马","Add Giant Horse"],
+		["巨大马","Giant Horse"],
+		["请先载入存档","Please load a save first"],
+		["5 个登记马匹栏位均已占用；可在某匹马的“类型”中直接改选为巨大马","All 5 registered horse slots are full; you can change an existing horse's type to Giant Horse"],
+		["已在马匹 #","Giant Horse added to #"],
+		[" 添加巨大马，请点击“保存更改”写回存档"," . Click \"Save changes\" to write it back to the save."]
+	]);
+
+	PAIRS=PAIRS.concat([
+		["请先勾选要删除的马匹","Please tick the horses you want to delete first"],
+		[" 匹马吗？"," horses?"],
+		["确定删除所选的 ","Delete the selected "],
+		["已删除 ","Deleted "],
+		[" 匹马，请点击“保存更改”写回存档"," horses. Click \"Save changes\" to write the save back."]
+	]);
+
+	/* 马匹列表式布局表头/状态词 */
+	PAIRS=PAIRS.concat([
+		["添加马","Add Horse"],
+		["序号","No."],
+		["马匹名称","Horse"],
+		["名字","Name"],
+		["类型","Type"],
+		["马鞍","Saddle"],
+		["缰绳","Bridle"]
 	]);
 
 	PAIRS=PAIRS.concat([

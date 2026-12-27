@@ -249,7 +249,8 @@ SavegameEditor={
 			+'<div class="row-actions-menu" id="row-actions-menu'+i+'">';
 		if(isEquipment){
 			actionsHtml+='<button type="button" onclick="SavegameEditor.restoreItemDurability('+i+')">'+_('修复耐久度')+'</button>'
-				+'<button type="button" onclick="SavegameEditor.setInfiniteDurability('+i+')">'+_('无限耐久度')+'</button>';
+				+'<button type="button" onclick="SavegameEditor.setInfiniteDurability('+i+')">'+_('无限耐久度')+'</button>'
+				+'<button type="button" onclick="SavegameEditor.duplicateItem('+i+')">'+_('复制')+'</button>';
 		}
 		actionsHtml+='<button type="button" onclick="SavegameEditor.deleteItem('+i+')">'+_('删除')+'</button>'
 			+'</div>';
@@ -929,6 +930,10 @@ SavegameEditor={
 				j++;
 			}
 		});
+
+		/* 马匹名称卡的品种名随语言数据包刷新 */
+		if(typeof this.refreshAllHorseIdentity==='function')
+			this.refreshAllHorseIdentity();
 	},
 
 	addItem:function(){
@@ -1149,8 +1154,10 @@ SavegameEditor={
 	},
 
 	setHorseName:function(i,val){
-		if(i<5)
+		if(i<5){
 			this._writeString64(this.Offsets.HORSE_NAMES, val, i);
+			this.refreshHorseIdentity(i);
+		}
 	},
 	setHorseSaddle:function(i,val){
 		if(i<5)
@@ -1166,6 +1173,156 @@ SavegameEditor={
 			/* fix mane */
 			this._writeString64(this.Offsets.HORSE_MANES, (val==='GameRomHorse00L'?'Horse_Link_Mane_00L':'Horse_Link_Mane'), i);
 		}
+		this.refreshHorseIdentity(i);
+	},
+
+	/* ===== 马匹列表 UI（参考王国之泪马匹页） ===== */
+	setHorseRowVisible:function(i,visible){
+		var row=get('row-horse'+i);
+		if(row) row.style.display=visible?'flex':'none';
+	},
+	getHorseBreedLabel:function(typeId){
+		if(!typeId) return '';
+		try{
+			return (BOTW_Data.Translations[6].items && BOTW_Data.Translations[6].items[typeId]) || typeId;
+		}catch(e){ return typeId; }
+	},
+	/* 左侧名称卡：粗体=马的品种/类型名，下方蓝字=玩家自定义名 */
+	refreshHorseIdentity:function(i){
+		if(i>5) return;
+		var typeId='';
+		var typeSel=get('select-horse'+i+'-type');
+		if(typeSel) typeId=typeSel.value || '';
+		var breed=document.getElementById('horse-breed'+i);
+		if(breed) breed.textContent=this.getHorseBreedLabel(typeId);
+		if(i<5){
+			var given=document.getElementById('horse-given'+i);
+			var nameInput=get('input-horse'+i+'-name');
+			var name=nameInput?nameInput.value:'';
+			if(given){
+				given.textContent=name||'';
+				given.classList.toggle('has-name', !!name);
+			}
+		}
+	},
+	refreshAllHorseIdentity:function(){
+		for(var i=0;i<5;i++) this.refreshHorseIdentity(i);
+	},
+	_resetHorseSelection:function(){
+		var boxes=document.querySelectorAll('#tab-horses .horse-check');
+		for(var i=0;i<boxes.length;i++) boxes[i].checked=false;
+		var master=document.getElementById('horse-select-all');
+		if(master){ master.checked=false; master.indeterminate=false; }
+		this.syncHorseSelection();
+	},
+	/* 表头全选框 */
+	toggleAllHorses:function(checked){
+		var boxes=document.querySelectorAll('#tab-horses .horse-check');
+		for(var i=0;i<boxes.length;i++){
+			var row=boxes[i].closest('.horse-row');
+			if(row && row.style.display==='none') continue;
+			boxes[i].checked=!!checked;
+		}
+		this.syncHorseSelection();
+	},
+	/* 底部“全选”按钮：勾选所有已登记马 */
+	selectAllHorses:function(){
+		this.toggleAllHorses(true);
+	},
+	onHorseCheckChange:function(){
+		this.syncHorseSelection();
+	},
+	/* 同步行高亮、表头全选框状态（含半选）、删除按钮可用性 */
+	syncHorseSelection:function(){
+		var boxes=document.querySelectorAll('#tab-horses .horse-check');
+		var visibleCount=0, checkedCount=0;
+		for(var i=0;i<boxes.length;i++){
+			var row=boxes[i].closest('.horse-row');
+			var visible=row && row.style.display!=='none';
+			if(!visible){ boxes[i].checked=false; continue; }
+			visibleCount++;
+			if(boxes[i].checked){ checkedCount++; if(row) row.classList.add('selected'); }
+			else if(row) row.classList.remove('selected');
+		}
+		var master=document.getElementById('horse-select-all');
+		if(master){
+			master.checked=visibleCount>0 && checkedCount===visibleCount;
+			master.indeterminate=checkedCount>0 && checkedCount<visibleCount;
+		}
+		var del=document.getElementById('horse-delete-selected');
+		if(del) del.disabled=(checkedCount===0);
+	},
+	/* 删除勾选的登记马：清空该槽类型/名字/鞍/缰/鬃毛（与“空槽”语义一致） */
+	deleteSelectedHorses:function(){
+		var slots=[];
+		var boxes=document.querySelectorAll('#tab-horses .horse-check:checked');
+		for(var i=0;i<boxes.length;i++){
+			var idx=parseInt(boxes[i].closest('.horse-row').getAttribute('data-horse-slot'),10);
+			if(!isNaN(idx) && idx<5 && slots.indexOf(idx)===-1) slots.push(idx);
+		}
+		if(slots.length===0){
+			this.showToast(_('请先勾选要删除的马匹'));
+			return;
+		}
+		MarcDialogs.confirm(_('确定删除所选的 ')+slots.length+_(' 匹马吗？'), function(){
+			/* 公共库确认框的“接受”按钮只执行回调、不自动关闭，必须显式关闭（同物品删除流程） */
+			MarcDialogs.close();
+			for(var k=0;k<slots.length;k++){
+				var s=slots[k];
+				SavegameEditor._writeString64(SavegameEditor.Offsets.HORSE_TYPES,'',s);
+				SavegameEditor._writeString64(SavegameEditor.Offsets.HORSE_NAMES,'',s);
+				SavegameEditor._writeString64(SavegameEditor.Offsets.HORSE_SADDLES,'',s);
+				SavegameEditor._writeString64(SavegameEditor.Offsets.HORSE_REINS,'',s);
+				SavegameEditor._writeString64(SavegameEditor.Offsets.HORSE_MANES,'',s);
+				setValue('horse'+s+'-type','');
+				setValue('horse'+s+'-name','');
+				setValue('horse'+s+'-saddles','');
+				setValue('horse'+s+'-reins','');
+				SavegameEditor.setHorseRowVisible(s,false);
+				SavegameEditor.refreshHorseIdentity(s);
+			}
+			SavegameEditor._resetHorseSelection();
+			SavegameEditor.showToast(_('已删除 ')+slots.length+_(' 匹马，请点击“保存更改”写回存档'));
+		});
+	},
+
+	/* 在第一个空的登记马匹栏（#1-#5）添加游戏中的巨大马（GameRomHorse00L），
+	   并自动配齐巨马专用鬃毛与马鞍/缰绳；参考 TotK 的 addWhiteGiantHorse。 */
+	addGiantHorse:function(){
+		if(!tempFile || !this.Offsets || !this.Offsets.HORSE_TYPES){
+			this.showToast(_('请先载入存档'));
+			return;
+		}
+		var slot=-1;
+		for(var i=0;i<5;i++){
+			if(!this._readString64(this.Offsets.HORSE_TYPES, i)){ slot=i; break; }
+		}
+		if(slot===-1){
+			this.showToast(_('5 个登记马匹栏位均已占用；可在某匹马的“类型”中直接改选为巨大马'));
+			return;
+		}
+
+		var TYPE='GameRomHorse00L';
+		var SADDLE='GameRomHorseSaddle_00L';
+		var REINS='GameRomHorseReins_00L';
+		this._writeString64(this.Offsets.HORSE_TYPES, TYPE, slot);
+		this._writeString64(this.Offsets.HORSE_MANES, 'Horse_Link_Mane_00L', slot);
+		this._writeString64(this.Offsets.HORSE_SADDLES, SADDLE, slot);
+		this._writeString64(this.Offsets.HORSE_REINS, REINS, slot);
+		/* 若该栏没有名字，给一个默认名，用户可自行修改 */
+		if(!this._readString64(this.Offsets.HORSE_NAMES, slot))
+			this._writeString64(this.Offsets.HORSE_NAMES, _('巨大马'), slot);
+
+		/* 同步界面 */
+		setValue('horse'+slot+'-type', TYPE);
+		setValue('horse'+slot+'-saddles', SADDLE);
+		setValue('horse'+slot+'-reins', REINS);
+		setValue('horse'+slot+'-name', this._readString64(this.Offsets.HORSE_NAMES, slot));
+		this.setHorseRowVisible(slot,true);
+		this.refreshHorseIdentity(slot);
+		this.syncHorseSelection();
+
+		this.showToast(_('已在马匹 #')+(slot+1)+_(' 添加巨大马，请点击“保存更改”写回存档'));
 	},
 
 	_arrayToSelectOpts:function(arr){
@@ -1470,11 +1627,13 @@ SavegameEditor={
 			var horseType=this._readString64(this.Offsets.HORSE_TYPES, i);
 			if(horseType){
 				setValue('horse'+i+'-type',horseType);
-				get('row-horse'+i).style.visibility='visible';
+				this.setHorseRowVisible(i,true);
 			}else{
-				get('row-horse'+i).style.visibility='hidden';
+				this.setHorseRowVisible(i,false);
 			}
+			this.refreshHorseIdentity(i);
 		}
+		this._resetHorseSelection();
 
 
 		showTab('home');
@@ -1484,10 +1643,11 @@ SavegameEditor={
 		updateCompletionCounts();
 	},
 
-	/* save function */
+	/* save function：只把界面修改写回内存缓冲。
+	   文件下载由公共 saveChanges() 统一调用 tempFile.save()；
+	   此处不能再调一次，否则点一次“保存更改”会触发两次下载/两个保存框 */
 	save:function(){
 		this._flushToBuffer();
-		tempFile.save();
 	},
 	/* 把界面上的所有修改写入内存中的存档数据（不下载） */
 	_flushToBuffer:function(){
@@ -1587,10 +1747,12 @@ SavegameEditor={
 		if(container)
 			itemCount=container.querySelectorAll('.row-items').length;
 
-		/* 列表为空时不显示「全选」标题栏 */
+		/* 列表为空时不显示「全选」标题栏；马匹页表头是固定字段状态栏，始终显示 */
 		var headerRow=document.querySelector('#tab-'+currentTab+' .row-items-header');
-		if(headerRow)
+		if(headerRow && currentTab!=='horses')
 			headerRow.style.display=(itemCount===0)? 'none':'';
+		else if(headerRow && currentTab==='horses')
+			headerRow.style.display='';
 
 		/* 空列表只保留「添加物品」与「一键补齐」：特性/染色下拉等修改类控件有物品后才出现 */
 		var bulkGating={
@@ -2060,6 +2222,51 @@ SavegameEditor={
 		if(durability && typeof durability.maxValue==='number')
 			durability.value=durability.maxValue;
 	},
+	/* 复制武器/弓/盾：在物品数组末尾第一个空槽写入同名装备，
+	   连同耐久值与该分类的附加属性（FLAGS/FLAGSV）一起拷贝，随后整体重载列表 */
+	duplicateItem:function(i){
+		this._closeRowMenus();
+		var name=this._loadItemName(i);
+		if(!name)
+			return;
+		var cat=this._getItemCategory(name);
+		var flagKey={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'}[cat];
+		if(!flagKey)
+			return;
+
+		/* 先把界面上尚未写回的修改（耐久/附加属性等）同步进内存 */
+		this._flushToBuffer();
+
+		/* 名称数组连续存放，第一个空槽即追加位置（游戏要求无空洞） */
+		var total=0;
+		while(total<this.Constants.MAX_ITEMS && this._loadItemName(total)!=='')
+			total++;
+		if(total>=this.Constants.MAX_ITEMS){
+			this.showToast(_('物品栏已满，无法复制'));
+			return;
+		}
+
+		/* 附加属性数组按分类各自顺序编号，序号=全局物品序列中该分类出现的次数 */
+		var srcPos=0, dstPos=0;
+		for(var j=0;j<total;j++){
+			if(this._getItemCategory(this._loadItemName(j))===cat){
+				if(j<i)
+					srcPos++;
+				dstPos++;
+			}
+		}
+
+		var dest=total;
+		this._writeItemName(dest, name);
+		tempFile.writeU32(this._getItemQuantityOffset(dest), tempFile.readU32(this._getItemQuantityOffset(i)));
+		tempFile.writeU32(this.Offsets['FLAGS_'+flagKey]+dstPos*8, tempFile.readU32(this.Offsets['FLAGS_'+flagKey]+srcPos*8));
+		tempFile.writeU32(this.Offsets['FLAGSV_'+flagKey]+dstPos*8, tempFile.readU32(this.Offsets['FLAGSV_'+flagKey]+srcPos*8));
+
+		var tab=currentTab;
+		this.load();
+		showTab(tab);
+		this.showToast(_('已复制装备，请点击“保存更改”写回存档'));
+	},
 	deleteItem:function(i){
 		this._closeRowMenus();
 		var self=this;
@@ -2123,7 +2330,9 @@ function showTab(newTab){
 		document.getElementById('tab-'+availableTabs[i]).style.display=currentTab===availableTabs[i]?'block':'none';
 	}
 	
-	document.getElementById('add-item-button').style.display=(newTab==='home' || newTab==='horses' || newTab==='master')? 'none':'block';
+	/* 可见时用 flex（与 zelda-botw.css 的 #add-item-button 一致），
+	   否则内联 block 会覆盖 CSS flex，导致按钮 order 重排失效 */
+	document.getElementById('add-item-button').style.display=(newTab==='home' || newTab==='horses' || newTab==='master')? 'none':'flex';
 
 	/* 批量修改特性下拉仅武器/弓箭/盾牌页显示 */
 	var batchModifierWrap=document.getElementById('batch-modifier-wrap');
