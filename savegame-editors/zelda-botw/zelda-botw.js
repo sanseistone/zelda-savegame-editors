@@ -903,6 +903,11 @@ SavegameEditor={
 
 			for(var item in BOTW_Data.Translations[i].items){
 				var itemName=BOTW_Data.Translations[i].items[item];
+				/* 人工剔除的废案/未使用 ID（如 Armor_140_Lower，与真实 Armor_141_Lower
+				   中文同名）不进入手动添加目录，避免同名去重时它抢占真实 ID 的代表项，
+				   导致集齐判定/添加目标落到废案 ID 上 */
+				if(this.ARMOR_WHITELIST_BLACKLIST && this.ARMOR_WHITELIST_BLACKLIST.indexOf(item)!==-1)
+					continue;
 				/* 同一物品存在多个内部 ID（Get_ 前缀、_00 后缀等），下拉列表中只保留一项 */
 				if(usedNames[itemName])
 					continue;
