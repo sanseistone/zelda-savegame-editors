@@ -27,17 +27,7 @@
 	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=2"></script>
 	<script defer type="text/javascript" src="./master-var-zh.js?version=1"></script>
 	<script defer type="text/javascript" src="./zelda-totk.master.js?version=3"></script>
-	<script src="https://unpkg.com/fflate@0.8.0"></script>
-	<script type="text/javascript"><!--
-		/* service worker */
-		/*var FORCE_HTTPS=true;
-		window.addEventListener('load',function(){
-			if(location.protocol==='http:' && FORCE_HTTPS)
-				location.replace(window.location.href.replace('http:','https:'));
-			else if(location.protocol==='https:' && 'serviceWorker' in navigator)
-				navigator.serviceWorker.register('/savegame-editors/zelda-totk/_cache_service_worker.js', {scope: '/savegame-editors/zelda-totk/'});
-		}, false);*/
-	--></script>
+	<script src="./lib/fflate.min.js"></script>
 </head>
 <body>
 
@@ -49,7 +39,7 @@
 				<h1>Savegame Editor for The legend of Zelda: TOTK</h1>
 				<div class="text-left"><img src="./assets/logo.png" style="max-width:90%"/></div>
 				<div class="text-right header-buttons">
-					<span data-translate="by">by</span> <a href="/" class="author">Marc Robledo</a>
+					<span data-translate="by">by</span> <a href="../index.html" class="author">Marc Robledo</a>
 					<a href="https://github.com/marcrobledo/savegame-editors/tree/master/zelda-totk" target="_blank" class="button"><img src="assets/octicons/octicon_github.svg" loading="lazy" class="octicon" /> <span data-translate="See on GitHub">See on GitHub</span></a>
 					<a href="https://www.paypal.me/marcrobledo/5" target="_blank" rel="nofollow" class="donate button"><img src="assets/octicons/octicon_heart.svg" loading="lazy" class="octicon" /> <span data-translate="Donate">Donate</span></a>
 				</div>

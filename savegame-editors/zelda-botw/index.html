@@ -19,16 +19,6 @@
 	<script type="text/javascript" src="./master-var-zh.js?v=2026122803"></script>
 	<script type="text/javascript" src="./zelda-botw.master.js?v=2026122701"></script>
 	<script type="text/javascript" src="./zelda-botw.score.js?v=2026122562"></script>
-	<script type="text/javascript"><!--
-		/* service worker */
-		var FORCE_HTTPS=true;
-		window.addEventListener('load',function(){
-			if(location.protocol==='http:' && FORCE_HTTPS)
-				location.replace(window.location.href.replace('http:','https:'));
-			else if(location.protocol==='https:' && 'serviceWorker' in navigator)
-				navigator.serviceWorker.register('/savegame-editors/zelda-botw/_cache_service_worker.js', {scope: '/savegame-editors/zelda-botw/'});
-		}, false);
-	--></script>
 </head>
 <body>
 
@@ -39,7 +29,7 @@
 			<h1>《塞尔达传说：旷野之息》存档编辑器</h1>
 			<div class="six columns text-left"><img src="./assets/logo.png" style="max-width:90%"/></div>
 			<div class="six columns text-right header-buttons">
-				作者 <a href="/" class="author">Marc Robledo</a>
+				作者 <a href="../index.html" class="author">Marc Robledo</a>
 				<a href="https://github.com/marcrobledo/savegame-editors/tree/master/zelda-botw" target="_blank" class="button"><span class="sprite github"></span> 在 GitHub 上查看</a>
 				<a href="https://www.paypal.me/marcrobledo/5" target="_blank" rel="nofollow" class="donate button"><span class="sprite heart"></span> 赞助</a>
 			</div>
