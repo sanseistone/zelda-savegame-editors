@@ -30,6 +30,7 @@ Locale.add('zh', {
 /* 菜单 */
 'Cancel':'取消',
 'Accept':'接受',
+'Invalid savegame file':'存档文件无效',
 'Show this warning next time':'下次不再显示此提示',
 'Help':'帮助',
 'Import mod variables':'导入 mod 变量',
@@ -1958,6 +1959,7 @@ GameRomHorseNushi:'*山神',
 
 Locale.add('zh_alt', {
 'Savegame Editor – The legend of Zelda: Tears of the Kingdom':'存檔編輯器 – 薩爾達傳說：王國之淚',
+'Invalid savegame file':'存檔檔案無效',
 Weapon_Sword_070_Broken:'腐朽的大師之劍 (無法獲取)',
 
 Weapon_Lsword_001:'旅人雙手劍',

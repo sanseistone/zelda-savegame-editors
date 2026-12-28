@@ -1,0 +1,11 @@
+{
+  "name": "zelda-savegame-editors",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static savegame editors for The Legend of Zelda: Breath of the Wild and Tears of the Kingdom",
+  "scripts": {
+    "check:syntax": "node scripts/check-syntax.js",
+    "test": "node --test tests/*.test.js",
+    "verify": "npm run check:syntax && npm test"
+  }
+}

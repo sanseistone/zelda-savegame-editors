@@ -55,15 +55,18 @@ var BOTW_Icons=(function(){
 	return{
 		startLoadingIcons:function(){
 			if(!isLoaded){
+				var finishOne=function(){
+					pendingImages--;
+					if(pendingImages<=0 && !isLoaded){
+						pendingImages=0;
+						isLoaded=true;
+						BOTW_Icons.refreshAllIcons();
+					}
+				};
 				for(fileName in ICONS){
 					loadedImages[fileName]=new Image();
-					loadedImages[fileName].addEventListener('load', function(){
-						pendingImages--;
-						if(pendingImages===0){
-							isLoaded=true;
-							BOTW_Icons.refreshAllIcons();
-						}
-					}, false);
+					loadedImages[fileName].addEventListener('load', finishOne, false);
+					loadedImages[fileName].addEventListener('error', finishOne, false);
 					loadedImages[fileName].src=IMG_PATH+fileName+'.png';
 				}
 			}

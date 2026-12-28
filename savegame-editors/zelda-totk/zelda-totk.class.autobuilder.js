@@ -204,10 +204,13 @@ AutoBuilder.insertIntoEmptySlot=function(storageSlot, caiBytes){
 		var co=SavegameEditor.Offsets['AutoBuilder.Draft.Content.CombinedActorInfo'];
 		if(!co) return fail('no-offset');
 		var count=tempFile.readU32(co);
+		if(count>0x10000) return fail('bad-count');
 		var p=co+4, target=null;
 		for(var i=0;i<count;i++){
 			var lenPos=p;
+			if(lenPos+4>N) return fail('bad-length-chain');
 			var len=tempFile.readU32(lenPos);
+			if(len>N-lenPos-4) return fail('bad-length-chain');
 			if(i===storageSlot){
 				target={lenPos:lenPos,dataPos:lenPos+4,len:len};
 				break;
@@ -270,10 +273,13 @@ AutoBuilder.deleteStorageSlot=function(storageSlot){
 		var co=SavegameEditor.Offsets['AutoBuilder.Draft.Content.CombinedActorInfo'];
 		if(!co) return fail('no-offset');
 		var count=tempFile.readU32(co);
+		if(count>0x10000) return fail('bad-count');
 		var p=co+4, target=null;
 		for(var i=0;i<count;i++){
 			var lenPos=p;
+			if(lenPos+4>N) return fail('bad-length-chain');
 			var len=tempFile.readU32(lenPos);
+			if(len>N-lenPos-4) return fail('bad-length-chain');
 			if(i===storageSlot){
 				target={lenPos:lenPos,dataPos:lenPos+4,len:len};
 				break;

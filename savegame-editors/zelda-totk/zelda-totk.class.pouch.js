@@ -26,8 +26,6 @@ Pouch.prototype.read=function(){
 	for(var i=0; i<this.maxSize; i++){
 		if(structExported[categoryItemStructId][i].id)
 			this.add(structExported[categoryItemStructId][i]);
-		else
-			break;
 	}
 
 	return this.items;
@@ -195,9 +193,10 @@ Pouch._onChangeInputTextFix=function(evt){
 
 const ICON_PATH='./assets/item_icons/';
 Pouch.getItemIcon = function (item) {
+	var reverse=typeof hashReverseSafe==='function'? hashReverseSafe : hashReverse;
 	if (item.id === 'Parasail') {
-		var parasailPattern = typeof SavegameEditor.parasailPattern.value === 'string' ? SavegameEditor.parasailPattern.value : hashReverse(SavegameEditor.parasailPattern.value);
-		if (parasailPattern !== 'Default') {
+		var parasailPattern = typeof SavegameEditor.parasailPattern.value === 'string' ? SavegameEditor.parasailPattern.value : reverse(SavegameEditor.parasailPattern.value);
+		if (parasailPattern && parasailPattern !== 'Default') {
 			return ICON_PATH + item.category + '/' + item.id + '_' + parasailPattern + '.png';
 		} else {
 			return ICON_PATH + item.category + '/' + item.id + '.png';
@@ -206,10 +205,16 @@ Pouch.getItemIcon = function (item) {
 		if (item.dyeColor === hash('None')) {
 			return ICON_PATH + item.category + '/' + item.getBaseId() + '.png';
 		} else {
-			return ICON_PATH + item.category + '/dye/' + item.getBaseId() + '_' + hashReverse(item.dyeColor) + '.png';
+			var dyeName=reverse(item.dyeColor);
+			if(!dyeName)
+				return ICON_PATH + item.category + '/' + item.getBaseId() + '.png';
+			return ICON_PATH + item.category + '/dye/' + item.getBaseId() + '_' + dyeName + '.png';
 		}
-	} else if (item.category === 'food' && item.id === 'Item_Cook_C_17' && Item.VALID_ELIXIR_EFFECTS.indexOf(hashReverse(item.effect)) !== -1) {
-		return ICON_PATH + item.category + '/Item_Cook_C_17_' + hashReverse(item.effect) + '.png';
+	} else if (item.category === 'food' && item.id === 'Item_Cook_C_17') {
+		var effectName=reverse(item.effect);
+		if(effectName && Item.VALID_ELIXIR_EFFECTS.indexOf(effectName) !== -1)
+			return ICON_PATH + item.category + '/Item_Cook_C_17_' + effectName + '.png';
+		return ICON_PATH + item.category + '/' + item.id + '.png';
 	} else {
 		return ICON_PATH + item.category + '/' + item.id + '.png';
 	}
@@ -224,14 +229,14 @@ Pouch.updateItemRow=function(item){
 		item._htmlIcon.className='item-icon';
 		item._htmlIcon.loading='lazy';
 		item._htmlIcon.onerror=function(){
-			//$(this).off('error');
+			this.onerror=null;
 			this.src=ICON_PATH+'unknown.png';
 		}
 
 
 		item._htmlItemId=document.createElement('span');
 		item._htmlItemId.className='item-name clickable';
-		item._htmlItemId.innerHTML=item.getItemTranslation();
+		item._htmlItemId.textContent=item.getItemTranslation();
 		if(item.getItemTranslation()===item.id)
 			item._htmlItemId.style.color='red';
 		item._htmlItemId.addEventListener('click', function(){
@@ -350,7 +355,7 @@ Pouch.updateItemRow=function(item){
 		item.refreshHtmlInputs(true);
 	}
 
-	item._htmlItemId.innerHTML=item.getItemTranslation();
+	item._htmlItemId.textContent=item.getItemTranslation();
 
 	for(var prop in item._htmlInputs){
 		if(item._htmlInputs[prop].value!=item[prop])
@@ -401,17 +406,17 @@ Pouch.createItemInput=function(item, propertyName, type, options){
 			if(typeof options.enumValues[i] === 'number'){
 				var option=document.createElement('option');
 				option.value=options.enumValues[i];
-				option.innerHTML=options.enumValues[i];
+				option.textContent=options.enumValues[i];
 				input.appendChild(option);
 			}else if(typeof options.enumValues[i] === 'string'){
 				var option=document.createElement('option');
 				option.value=i;
-				option.innerHTML=options.enumValues[i];
+				option.textContent=options.enumValues[i];
 				input.appendChild(option);
 			}else if(typeof options.enumValues[i] === 'object' && typeof options.enumValues[i].value!=='undefined' && typeof options.enumValues[i].name!=='undefined'){
 				var option=document.createElement('option');
 				option.value=options.enumValues[i].value;
-				option.innerHTML=options.enumValues[i].name;
+				option.textContent=options.enumValues[i].name;
 				input.appendChild(option);
 			}else if(typeof options.enumValues[i] === 'object'){
 				input.appendChild(options.enumValues[i]);
@@ -425,7 +430,7 @@ Pouch.createItemInput=function(item, propertyName, type, options){
 		if(unknownValue){
 			var option=document.createElement('option');
 			option.value=intValue;
-			option.innerHTML=Variable.toHexString(intValue);
+			option.textContent=Variable.toHexString(intValue);
 			input.appendChild(option);
 		}
 		

@@ -55,7 +55,7 @@ function addEditorRow(container, left, right){
 		appendMasterZh(tr.children[0], left);
 		tr.children[1].appendChild(right);
 	}else{
-		tr.children[0].innerHTML=left;
+		tr.children[0].textContent=left;
 		appendMasterZh(tr.children[0], left);
 	}
 	container.appendChild(tr);
@@ -70,13 +70,13 @@ function createHashInput(container, hashId, type, offset){
 		addEditorRow(container, hashId, c);
 		return 8;
 	}else if(type===S32){
-		var inp=inputNumber(hashId, 0, 0xffffffff, tempFile.readU32(offset+4));
+		var inp=inputNumber(hashId, -2147483648, 2147483647, tempFile.readS32(offset+4));
 		inp.offset=offset+4;
 		inp.addEventListener('change', setS32);
 		addEditorRow(container, hashId, inp);
 		return 8;
 	}else if(type===F32){
-		var inp=inputNumber(hashId, 0, 0xffffffff, tempFile.readF32(offset+4));
+		var inp=inputFloat(hashId, -2147483648, 2147483647, tempFile.readF32(offset+4));
 		inp.offset=offset+4;
 		inp.addEventListener('change', setF32);
 		addEditorRow(container, hashId, inp);
@@ -97,9 +97,10 @@ function createHashInput(container, hashId, type, offset){
 		createHashInput(container, hashId+'[t]', F32, offset+24);
 		return 32;
 	}else if(type===STRING){
-		var inp=input(hashId, SavegameEditor._readString(offset+4));
+		/* STRING 哈希条目共 0x20 字节，载荷仅 4 个 8 字节槽（末尾留 null），必须按 len=4 读写 */
+		var inp=input(hashId, SavegameEditor._readString(offset+4, 4));
 		inp.offset=offset+4;
-		inp.maxLength=32;
+		inp.maxLength=15;
 		inp.addEventListener('change', setString);
 		addEditorRow(container, hashId, inp);
 		return 0x20;
@@ -118,15 +119,26 @@ function createHashInput(container, hashId, type, offset){
 		addEditorRow(container, hashId, inp);
 		return 0x0200;
 	}else if(type && type%2===0){ /* array */
+		var elementType=type-1;
+		var elementSize=8;
+		if(elementType===VECTOR2F) elementSize=16;
+		else if(elementType===VECTOR3F) elementSize=24;
+		else if(elementType===VECTOR4F) elementSize=32;
+		else if(elementType===STRING) elementSize=0x20;
+		else if(elementType===STRING64) elementSize=0x80;
+		else if(elementType===STRING256) elementSize=0x200;
+
 		var hash=tempFile.readU32(offset);
-		var nextHash=hash;
 		var i=0;
-		var size=0;
-		while(nextHash===hash){
-			size=createHashInput(container, hashId+'['+i+']', type-1, offset+i*size);
+		var maxElements=Math.floor(tempFile.fileSize/elementSize);
+		while(i<maxElements){
+			var elementOffset=offset+i*elementSize;
+			if(elementOffset+elementSize>tempFile.fileSize || tempFile.readU32(elementOffset)!==hash)
+				break;
+			createHashInput(container, hashId+'['+i+']', elementType, elementOffset);
 			i++;
-			nextHash=tempFile.readU32(offset+i*size);
 		}
+		return i*elementSize;
 	}else{
 		addEditorRow(container, hashId+' (unknown)');
 	}
@@ -139,13 +151,19 @@ function setBoolean(){
 	SavegameEditor._writeBoolean(this.offset, this.checked, 0);
 }
 function setS32(){
-	SavegameEditor._writeValue(this.offset, this.value, 0);
+	var val=parseInt(this.value,10);
+	if(!isFinite(val))
+		throw new Error('Invalid signed 32-bit integer value');
+	SavegameEditor._writeValue(this.offset, val, 0);
 }
 function setF32(){
-	SavegameEditor._writeFloat32(this.offset, this.value, 0);
+	var val=parseFloat(this.value);
+	if(!isFinite(val))
+		throw new Error('Invalid floating point value');
+	SavegameEditor._writeFloat32(this.offset, val, 0);
 }
 function setString(){
-	SavegameEditor._writeString(this.offset, this.value);
+	SavegameEditor._writeString(this.offset, this.value, 4);
 }
 function setString64(){
 	SavegameEditor._writeString64(this.offset, this.value);
@@ -238,7 +256,7 @@ var BOTWMasterEditor=(function(){
 			}
 
 			var previousHashValue=0;
-			for(var i=0x0c; i<tempFile.fileSize-4; i+=8){
+			for(var i=0x0c; i+8<=tempFile.fileSize; i+=8){
 				var hashValue=tempFile.readU32(i);
 
 				if(hashValue===previousHashValue)

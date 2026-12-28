@@ -220,6 +220,12 @@ Variable.prototype.getTypeSingle=function(){
 Variable.prototype.setLabel=function(label){
 	this.label=label;
 }
+Variable._assertArrayBounds=function(maxLen, typeSingle, typeSize, dataOffset, type){
+	/* 数组长度来自存档数据，必须能完整落入文件范围，防止畸形存档触发 OOM 或越界 */
+	var requiredBytes=typeSingle==='Bool'? Math.ceil(maxLen/8) : maxLen*typeSize;
+	if(!isFinite(requiredBytes) || dataOffset+requiredBytes>tempFile.fileSize)
+		throw new Error('Invalid '+type+' length '+maxLen+' at offset '+Variable.toHexString(dataOffset - 4));
+};
 Variable.prototype.read=function(){
 	if(!this.isArray()){
 		this.value=Variable._read(this.offset, this.type);
@@ -228,6 +234,7 @@ Variable.prototype.read=function(){
 		var typeSize=Variable.getVariableSize(typeSingle);
 		var offset=this.offset + 4;
 		var maxLen=Variable._read(this.offset, 'UInt');
+		Variable._assertArrayBounds(maxLen, typeSingle, typeSize, offset, this.type);
 		this.value=new Array(maxLen);
 		if(this.type==='BoolArray'){
 			for(var i=0; i<maxLen && i<this.value.length; i++){
@@ -260,6 +267,7 @@ Variable.prototype.save=function(){
 		var typeSize=Variable.getVariableSize(typeSingle);
 		var offset=this.offset + 4;
 		var maxLen=Variable._read(this.offset, 'UInt');
+		Variable._assertArrayBounds(maxLen, typeSingle, typeSize, offset, this.type);
 		if(this.type==='BoolArray'){
 			for(var i=0; i<maxLen && i<this.value.length; i++){
 				Variable._save(offset, 'BoolArray', this.value[i], i);
@@ -275,11 +283,12 @@ Variable.prototype.save=function(){
 
 
 Variable._onChangeInputNumberFix=function(evt){
-	var val=this.value.replace(/[^0-9\-\.]/g, '');
+	var raw=String(this.value).trim();
+	var val;
 	if(this.floatValue)
-		val=parseFloat(val);
+		val=/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)? parseFloat(raw) : NaN;
 	else
-		val=parseInt(val);
+		val=/^[+-]?\d+$/.test(raw)? parseInt(raw,10) : NaN;
 
 	if(isNaN(val) || val<this.minValue)
 		val=this.minValue;
@@ -294,7 +303,7 @@ Variable._onChangeInputNumberFix=function(evt){
 		if(this.vectorCoordinate)
 			this.variable.value[this.arrayIndex][this.vectorCoordinate]=val;
 		else
-			this.variable.value[this.arrayIndex][this.vectorCoordinate]=val;
+			this.variable.value[this.arrayIndex]=val;
 	else
 		if(this.vectorCoordinate)
 			this.variable.value[this.vectorCoordinate]=val;
@@ -533,15 +542,18 @@ Variable._save=function(offset, type, value, bitIndex){
 		tempFile.writeU32(offset, value[0]);
 		tempFile.writeU32(offset+4, value[1]);
 	}else if(type==='String64'){
-		tempFile.writeString(offset, value, Math.min(value.length+1, 0x40));
+		/* 始终写满 0x40 字节，确保缩短字符串时清除旧尾部内容 */
+		tempFile.writeString(offset, value, 0x40);
 	}else if(type==='WString16'){
 		var bytes=new Array(0x20);
-		for(var i=0; i<value.length; i++){
+		var maxChars=0x10;
+		var charCount=Math.min(value.length, maxChars);
+		for(var i=0; i<charCount; i++){
 			var charCode=value.charCodeAt(i);
 			bytes[i*2 + 0]=charCode & 0xff;
 			bytes[i*2 + 1]=charCode >>> 8;
 		}
-		for(i=i*2; i<bytes.length; i++){
+		for(i=charCount*2; i<bytes.length; i++){
 			bytes[i]=0;
 		}
 		tempFile.writeBytes(offset, bytes);
@@ -792,4 +804,11 @@ function hashReverse(hash){
 	if(Variable.cachedHashesReverse[hash])
 		return Variable.cachedHashesReverse[hash];
 	throw new Error(hash + ' has no precalculated reverse hash');
+}
+function hashReverseSafe(hash){
+	try{
+		return hashReverse(hash);
+	}catch(e){
+		return null;
+	}
 }

@@ -12,11 +12,22 @@ var TOTKMasterEditor=(function(){
 	var hashes=[];
 	var allHashes=[];
 	var filteredHashes;
+	var renderToken=0;
+	var _escapeRegExp=function(str){
+		return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	};
 
 	var currentMini;
 
-	var _parseHashFile=function(responseText){
+	var _parseHashFile=function(responseText, replace){
+		if(replace){
+			hashes=[];
+			allHashes=[];
+		}
 		var enumValues=[];
+		var knownHashHexes={};
+		for(var k=0; k<hashes.length; k++)
+			knownHashHexes[hashes[k].hashHex]=true;
 		var lines=responseText.split('\n');
 
 		for(var i=0; i<lines.length; i++){
@@ -28,7 +39,7 @@ var TOTKMasterEditor=(function(){
 				});
 				for(var j=0; j<matches.length; j++){
 					enumValues.push({
-						regex:new RegExp('^'+matches[j].replace(/\./g, '\\.').replace(/\*/g, '.+?')+'$'),
+						regex:new RegExp('^'+_escapeRegExp(matches[j]).replace(/\\\*/g, '.+?')+'$'),
 						options:options
 					});
 				}
@@ -45,18 +56,18 @@ var TOTKMasterEditor=(function(){
 					}
 				}
 
-				if(data[2]==='Unknown')
-					data[2]+=' <span class="mono">'+data[0]+'</span>';
-
-				hashes.push({
-					hash:hashInt,
-					hashHex:data[0],
-					hashText:data[2],
-					label:data[3],
-					type:data[1],
-					enumValues:options
-				});
-				allHashes.push(hashInt);
+				if(!knownHashHexes[data[0]]){
+					knownHashHexes[data[0]]=true;
+					hashes.push({
+						hash:hashInt,
+						hashHex:data[0],
+						hashText:data[2],
+						label:data[3],
+						type:data[1],
+						enumValues:options
+					});
+					allHashes.push(hashInt);
+				}
 			}
 		}
 	};
@@ -76,32 +87,53 @@ var TOTKMasterEditor=(function(){
 	var _setBoolean=function(){
 		tempFile.writeU32(this.offset, this.checked? 1: 0);
 	}
+	var _parseNumber=function(raw, isFloat){
+		var text=String(raw).trim();
+		if(isFloat){
+			if(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text))
+				throw new Error('Invalid floating point value');
+			var f=parseFloat(text);
+			if(!isFinite(f))
+				throw new Error('Invalid floating point value');
+			return f;
+		}
+		if(!/^[+-]?\d+$/.test(text))
+			throw new Error('Invalid integer value');
+		return parseInt(text,10);
+	};
 	var _setU32=function(){
-		tempFile.writeU32(this.offset, parseInt(this.value));
+		var val=_parseNumber(this.value, false);
+		if(val<0 || val>4294967295)
+			throw new Error('Unsigned 32-bit value out of range');
+		tempFile.writeU32(this.offset, val);
 	}
 	var _setS32=function(){
-		tempFile.writeS32(this.offset, parseInt(this.value));
+		var val=_parseNumber(this.value, false);
+		if(val<-2147483648 || val>2147483647)
+			throw new Error('Signed 32-bit value out of range');
+		tempFile.writeS32(this.offset, val);
 	}
 	var _setF32=function(){
-		tempFile.writeF32(this.offset, parseFloat(this.value));
+		tempFile.writeF32(this.offset, _parseNumber(this.value, true));
 	}
 	var _setString64=function(){
 		tempFile.writeString(this.offset, this.value, 0x40);
 	}
 	var _setWString16=function(){
 		var bytes=new Array(0x20);
-		for(var i=0; i<this.value.length; i++){
+		var charCount=Math.min(this.value.length, 0x10);
+		for(var i=0; i<charCount; i++){
 			var charCode=this.value.charCodeAt(i);
 			bytes[i*2 + 0]=charCode & 0xff;
 			bytes[i*2 + 1]=charCode >>> 8;
 		}
-		for(i=i*2; i<bytes.length; i++){
+		for(i=charCount*2; i<bytes.length; i++){
 			bytes[i]=0;
 		}
 		tempFile.writeBytes(this.offset, bytes);
 	}
 	var _setF32Negative=function(){
-		var val=parseFloat(this.value);
+		var val=_parseNumber(this.value, true);
 		tempFile.writeF32(this.offset, val? -val : 0); //just in case, avoid storing -0
 	}
 
@@ -138,6 +170,8 @@ var TOTKMasterEditor=(function(){
 					hashType=hashType.replace(/(ean)?Array$/, '');
 				}else{
 					var len=tempFile.readU32(offset);
+					if(len>0x100000 || Math.ceil(len/8)>tempFile.fileSize-(offset+4))
+						throw new Error('Invalid array length in savegame');
 					for(var i=0; i<len; i++){
 						_createHashInputRow(container, hashInfo, i);
 					}
@@ -191,7 +225,7 @@ var TOTKMasterEditor=(function(){
 				field.arrayIndex=arrayIndex;
 				field.addEventListener('change', _setU32);
 			}else{
-				field=inputNumber(fieldId, -2147483648, 2147483647, tempFile.readU32(offset));
+				field=inputNumber(fieldId, -2147483648, 2147483647, tempFile.readS32(offset));
 				field.className='text-right';
 				field.offset=offset;
 				field.arrayIndex=arrayIndex;
@@ -314,7 +348,7 @@ var TOTKMasterEditor=(function(){
 			tr.children[1].appendChild(field);
 		}else{
 			var span=document.createElement('span');
-			span.innerHTML='Type: '+hashType;
+			span.textContent='Type: '+hashType;
 
 			tr.children[1].appendChild(span);
 		}
@@ -355,7 +389,7 @@ var TOTKMasterEditor=(function(){
 			var onHashesText=function(responseText){
 				loaded=true;
 
-				_parseHashFile(responseText);
+				_parseHashFile(responseText, true);
 				TOTKMasterEditor.findOffsets();
 
 				document.getElementById('master-editor-loading').style.display='none';
@@ -370,12 +404,26 @@ var TOTKMasterEditor=(function(){
 					document.getElementById('input-file-hashes-import').click();
 				});
 				get('input-file-hashes-import').addEventListener('change', function(){
+					var file=this.files && this.files[0];
+					if(!file || file.size>4*1024*1024){
+						UI.alert('Invalid hashes file');
+						return;
+					}
 					var fr=new FileReader();
 					fr.addEventListener('load', function(evt){
-						_parseHashFile(fr.result);
-						TOTKMasterEditor.findOffsets();
+						try{
+							_parseHashFile(fr.result, false);
+							TOTKMasterEditor.findOffsets();
+							TOTKMasterEditor.refreshResults();
+						}catch(e){
+							console.error('Failed to import hashes:', e);
+							UI.alert('Invalid hashes file');
+						}
 					});
-					fr.readAsText(this.files[0]);
+					fr.addEventListener('error', function(){
+						UI.alert('Failed to read hashes file');
+					});
+					fr.readAsText(file);
 				});
 
 				TOTKMasterEditor.focus();
@@ -419,6 +467,7 @@ var TOTKMasterEditor=(function(){
 		},
 
 		filterHashes:function(regexFilter){
+			renderToken++;
 			empty('table');
 
 			if(regexFilter){
@@ -453,6 +502,7 @@ var TOTKMasterEditor=(function(){
 
 		setPage:function(newPage){
 			if(newPage>=0 && newPage<this.nPages){
+				renderToken++;
 				document.getElementById('select-page').selectedIndex=newPage;
 				this.currentPage=newPage;
 
@@ -465,7 +515,14 @@ var TOTKMasterEditor=(function(){
 
 					_createHashInputRow(container, hashInfo, null);
 				}
-				window.requestAnimationFrame(function(){get('table').appendChild(container)});;
+				var myRenderToken=++renderToken;
+				window.requestAnimationFrame(function(){
+					if(myRenderToken!==renderToken)
+						return;
+					var table=get('table');
+					if(table)
+						table.appendChild(container);
+				});
 			}			
 		},
 		prevPage:function(){this.setPage(this.currentPage-1);},
@@ -476,7 +533,7 @@ var TOTKMasterEditor=(function(){
 			if(customFilter){
 				var regexes=[];
 				customFilter.split(' OR ').forEach(function(f){
-					regexes.push(f.replace(/\./g, '\\.').replace(/\*/g, '.+?'));
+					regexes.push(_escapeRegExp(f).replace(/\\\*/g, '.+?'));
 				});
 				this.filterHashes(new RegExp(regexes.join('|'), 'i'));
 			}else{

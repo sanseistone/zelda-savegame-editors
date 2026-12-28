@@ -96,11 +96,25 @@ SavegameEditor={
 	_writeString64:function(offset,str,arrayIndex){if(typeof arrayIndex==='number')offset+=this.Constants.STRING64_SIZE*arrayIndex;this._writeString(offset,str, 16);},
 	_writeString256:function(offset,str){this._writeString(offset,str, 64);},
 
+	_hashIndexFile:null,
+	_hashOffsetMap:null,
+	_buildHashIndex:function(){
+		var map=Object.create(null);
+		var u8=tempFile._u8array;
+		var littleEndian=tempFile.littleEndian;
+		for(var i=0x0c; i+8<=tempFile.fileSize; i+=8){
+			var h=tempFile.readU32(i);
+			if(!(h in map))
+				map[h]=i;
+		}
+		this._hashOffsetMap=map;
+		this._hashIndexFile=tempFile;
+	},
 	_searchHash:function(hash){
-		for(var i=0x0c; i<tempFile.fileSize; i+=8)
-			if(hash===tempFile.readU32(i))
-				return i;
-		return false;
+		if(!this._hashOffsetMap || this._hashIndexFile!==tempFile)
+			this._buildHashIndex();
+		var offset=this._hashOffsetMap[hash];
+		return typeof offset==='number'? offset : false;
 	},
 	_readFromHash:function(hash){
 		var offset=this._searchHash(hash);
@@ -117,19 +131,29 @@ SavegameEditor={
 	_getOffsets:function(){
 		this.Offsets={};
 		this.Headers={};
-		var startSearchOffset=0x0c;
+		if(!this._hashOffsetMap || this._hashIndexFile!==tempFile)
+			this._buildHashIndex();
 		for(var i=0; i<this.Hashes.length; i+=2){
-			for(var j=startSearchOffset; j<tempFile.fileSize; j+=8){
-				if(this.Hashes[i]===tempFile.readU32(j)){
-					this.Offsets[this.Hashes[i+1]]=j+4;
-					this.Headers[this.Hashes[i+1]]=this.Hashes[i];
-					startSearchOffset=j+8;
-					break;
-				}
+			var j=this._hashOffsetMap[this.Hashes[i]];
+			if(typeof j==='number'){
+				this.Offsets[this.Hashes[i+1]]=j+4;
+				this.Headers[this.Hashes[i+1]]=this.Hashes[i];
 			}
-			/*if(typeof this.Offsets[this.Hashes[i+1]] === 'undefined'){
-				console.log(this.Hashes[i+1]+' not found');
-			}*/
+		}
+		/* 主编辑器与保存流程无条件依赖的哈希，缺失时显式拒绝存档，避免后续 undefined 偏移损坏文件 */
+		var requiredOffsets=[
+			'RUPEES','MONS','MAX_HEARTS','MAX_STAMINA',
+			'RELIC_GERUDO','RELIC_GORON','RELIC_RITO',
+			'KOROK_SEED_COUNTER','DEFEATED_HINOX_COUNTER','DEFEATED_TALUS_COUNTER','DEFEATED_MOLDUGA_COUNTER',
+			'PLAYTIME','PLAYER_POSITION','MAP','MAPTYPE','HORSE_POSITION',
+			'ITEMS','ITEMS_QUANTITY',
+			'FLAGS_WEAPON','FLAGS_BOW','FLAGS_SHIELD',
+			'FLAGSV_WEAPON','FLAGSV_BOW','FLAGSV_SHIELD',
+			'HORSE_NAMES','HORSE_SADDLES','HORSE_REINS','HORSE_TYPES'
+		];
+		for(var k=0; k<requiredOffsets.length; k++){
+			if(typeof this.Offsets[requiredOffsets[k]]!=='number')
+				throw new Error('Required hash not found in savegame: '+requiredOffsets[k]);
 		}
 	},
 
@@ -138,7 +162,12 @@ SavegameEditor={
 		for(var i=0; i<BOTW_Data.Translations.length; i++)
 			if(BOTW_Data.Translations[i].items[itemId])
 				return BOTW_Data.Translations[i].items[itemId];
-		return '<span style="color:red">'+itemId+'</span>'
+		return itemId
+	},
+	_setItemNameText:function(el, itemId){
+		var text=this._getItemTranslation(itemId);
+		el.textContent=text;
+		el.style.color=(text===itemId)? 'red' : '';
 	},
 	/* 数据表沿用原版把箭矢放在 bows 组中；编辑器将它们映射为独立 arrows 列表 */
 	_isArrowId:function(itemId){
@@ -263,7 +292,7 @@ SavegameEditor={
 		var span=document.createElement('span');
 		span.className='item-name clickable';
 		span.id='item-name'+i;
-		span.innerHTML=this._getItemTranslation(itemNameId);
+		this._setItemNameText(span, itemNameId);
 		span.addEventListener('click', function(){
 			SavegameEditor.editItem(i);
 		}, false);
@@ -284,20 +313,20 @@ SavegameEditor={
 
 		var actions=document.createElement('div');
 		actions.className='row-actions';
-		var actionsHtml='<button type="button" class="row-actions-toggle" title="'+_('管理')+'" onclick="SavegameEditor.toggleRowMenu(event,'+i+')">&#8942;</button>'
+		var actionsHtml='<button type="button" class="row-actions-toggle" title="'+escapeHtml(_('管理'))+'" onclick="SavegameEditor.toggleRowMenu(event,'+i+')">&#8942;</button>'
 			+'<div class="row-actions-menu" id="row-actions-menu'+i+'">';
 		if(isEquipment){
-			actionsHtml+='<button type="button" onclick="SavegameEditor.restoreItemDurability('+i+')">'+_('修复耐久度')+'</button>'
-				+'<button type="button" onclick="SavegameEditor.setInfiniteDurability('+i+')">'+_('无限耐久度')+'</button>'
-				+'<button type="button" onclick="SavegameEditor.duplicateItem('+i+')">'+_('复制')+'</button>';
+			actionsHtml+='<button type="button" onclick="SavegameEditor.restoreItemDurability('+i+')">'+escapeHtml(_('修复耐久度'))+'</button>'
+				+'<button type="button" onclick="SavegameEditor.setInfiniteDurability('+i+')">'+escapeHtml(_('无限耐久度'))+'</button>'
+				+'<button type="button" onclick="SavegameEditor.duplicateItem('+i+')">'+escapeHtml(_('复制'))+'</button>';
 		}
-		actionsHtml+='<button type="button" onclick="SavegameEditor.deleteItem('+i+')">'+_('删除')+'</button>'
+		actionsHtml+='<button type="button" onclick="SavegameEditor.deleteItem('+i+')">'+escapeHtml(_('删除'))+'</button>'
 			+'</div>';
 		actions.innerHTML=actionsHtml;
 
 		var selectCell=document.createElement('div');
 		selectCell.className='row-select-cell';
-		selectCell.innerHTML='<input type="checkbox" class="row-select" onclick="SavegameEditor.onRowSelectChange(\''+itemCat+'\')">';
+		selectCell.innerHTML='<input type="checkbox" class="row-select" onclick="SavegameEditor.onRowSelectChange(\''+String(itemCat).replace(/[^a-z]/gi, '')+'\')">';
 
 		/* 右侧输入区：2x2 四格（附加属性 / 数值 / 耐久度） */
 		var inputsBlock=document.createElement('div');
@@ -354,7 +383,7 @@ SavegameEditor={
 		var optGroup=this.selectItem.categories[this._getItemCategory(itemId)];
 		var opt=document.createElement('option');
 		opt.value=itemId;
-		opt.innerHTML=this._getItemTranslation(itemId);
+		this._setItemNameText(opt, itemId);
 		opt.temporary=true;
 		optGroup.appendChild(opt);
 		this.selectItem.value=itemId;
@@ -917,7 +946,7 @@ SavegameEditor={
 				opt.value=item;
 				var itemCategory=this._getItemCategory(item);
 				opt.group=itemCategory;
-				opt.innerHTML=itemName;
+				opt.textContent=itemName;
 				if(itemCategory==='arrows'){
 					if(!arrowGroup){
 						arrowGroup=document.createElement('optgroup');
@@ -949,10 +978,10 @@ SavegameEditor={
 			var opt=document.createElement('option');
 			if(typeof items[i]==='object'){
 				opt.value=items[i].value;
-				opt.innerHTML=items[i].name;
+				opt.textContent=items[i].name;
 			}else{
 				opt.value=i;
-				opt.innerHTML=items[i];
+				opt.textContent=items[i];
 			}
 			selectEl.appendChild(opt);
 		}
@@ -977,7 +1006,7 @@ SavegameEditor={
 		var i=0;
 		while(document.getElementById('item-name'+i)){
 			var nameEl=document.getElementById('item-name'+i);
-			nameEl.innerHTML=this._getItemTranslation(this._loadItemName(i));
+			this._setItemNameText(nameEl, this._loadItemName(i));
 
 			var dyeSelect=document.getElementById('select-item'+i);
 			if(dyeSelect)
@@ -1331,7 +1360,7 @@ SavegameEditor={
 			(row.previousElementSibling || row).scrollIntoView({block:'start', behavior:'smooth'});
 		}
 		this._writeItemName(i, nameId);
-		document.getElementById('item-name'+i).innerHTML=this._getItemTranslation(nameId);
+		this._setItemNameText(document.getElementById('item-name'+i), nameId);
 		BOTW_Icons.setIcon(document.getElementById('icon'+i), nameId);
 		if(document.getElementById('number-item'+i))
 			document.getElementById('number-item'+i).maxValue=this._getItemMaximumQuantity(nameId);
@@ -1417,7 +1446,7 @@ SavegameEditor={
 		}
 	},
 	setHorseType:function(i,val){
-		if(currentEditingItem<6){
+		if(i>=0 && i<6){
 			this._writeString64(this.Offsets.HORSE_TYPES, val, i);
 			/* fix mane */
 			this._writeString64(this.Offsets.HORSE_MANES, (val==='GameRomHorse00L'?'Horse_Link_Mane_00L':'Horse_Link_Mane'), i);
@@ -1953,9 +1982,9 @@ SavegameEditor={
 		var map=this._readString(this.Offsets.MAP);
 		var mapType=this._readString(this.Offsets.MAPTYPE);
 		getField('pos-map').children[0].value=map;
-		getField('pos-map').children[0].innerHTML='* '+map+' *';
+		getField('pos-map').children[0].textContent='* '+map+' *';
 		getField('pos-maptype').children[0].value=mapType;
-		getField('pos-maptype').children[0].innerHTML='* '+mapType+' *';
+		getField('pos-maptype').children[0].textContent='* '+mapType+' *';
 		setValue('pos-map',map)
 		setValue('pos-maptype',mapType)
 
@@ -1980,11 +2009,19 @@ SavegameEditor={
 
     let out_of_order = []
 		var modifiersArray=[0,0,0];
+		var modifierSlotMap={weapons:{},bows:{},shields:{}};
+		this._modifierSlotMap=modifierSlotMap;
 		var search=0; //0:weapons, 1:bows, 2:shields
+		var emptyStreak=0;
 		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
 			var itemNameId=this._loadItemName(i);
-			if(itemNameId==='')
-				break;
+			if(itemNameId===''){
+				/* 允许物品栏中间存在空洞（Mod 或第三方编辑器产生），只在连续大量空槽后停止 */
+				if(++emptyStreak>=32)
+					break;
+				continue;
+			}
+			emptyStreak=0;
 
 			var itemCat=this._getItemCategory(itemNameId);
 			document.getElementById('container-'+itemCat).appendChild(
@@ -2002,12 +2039,12 @@ SavegameEditor={
 			}
 
 			if(itemCat==='weapons' && search===0){
-				modifiersArray[0]++;
+				modifierSlotMap.weapons[i]=modifiersArray[0]++;
 			}else if(itemCat==='bows' && search===1){
-				modifiersArray[1]++;
+				modifierSlotMap.bows[i]=modifiersArray[1]++;
       }else if(itemCat==='arrows'){
 			}else if(itemCat==='shields' && search===2){
-				modifiersArray[2]++;
+				modifierSlotMap.shields[i]=modifiersArray[2]++;
 			} else if(["weapons", "bows", "shields"].includes(itemCat )) {
           const el = document.getElementById(`container-${itemCat}`).lastChild
           out_of_order.push({itemCat, el})
@@ -2024,7 +2061,9 @@ SavegameEditor={
 		var modifierColumns=['weapon','bow','shield'];
 		for(var j=0; j<3; j++){
 			var modifierColumn=modifierColumns[j];
-			for(var i=0; i<modifiersArray[j]; i++){
+			var modifierSlots=Object.keys(modifierSlotMap[modifierColumn+'s']).map(Number).sort(function(a,b){return a-b;});
+			for(var k=0; k<modifierSlots.length; k++){
+				var i=modifierSlotMap[modifierColumn+'s'][modifierSlots[k]];
 				var modifier=tempFile.readU32(this.Offsets['FLAGS_'+modifierColumn.toUpperCase()]+i*8);
 				var modifierSelect=select('modifier-'+modifierColumn+'s-'+i, BOTW_Data.MODIFIERS.concat({value:modifier,name:this._toHexInt(modifier)}));
 				modifierSelect.value=modifier;
@@ -2468,7 +2507,7 @@ SavegameEditor={
 		}
 		var toast=document.createElement('div');
 		toast.className='toast';
-		toast.innerHTML=msg;
+		toast.textContent=msg;
 		container.appendChild(toast);
 		window.setTimeout(function(){
 			if(toast.parentElement)
@@ -3027,8 +3066,12 @@ function clearCompendium(){
 }
 
 function unlockKoroks(){
-	var unlockedKoroks=setBooleans(BOTW_Data.KOROKS,'koroks');
 	var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
+	if(typeof offset!=='number'){
+		MarcDialogs.alert(_('存档中缺少克洛格进度数据，无法执行此操作'));
+		return;
+	}
+	var unlockedKoroks=setBooleans(BOTW_Data.KOROKS,'koroks');
 	tempFile.writeU32(offset+4, 1);
 
 	//search korok seeds in inventory
@@ -3337,7 +3380,7 @@ function addLocationsToMap(){
 
 
 /* MarcTooltips.js v20200216 - Marc Robledo 2014-2020 - http://www.marcrobledo.com/license */
-var MarcTooltips=function(){var n=/MSIE 8/.test(navigator.userAgent);function d(t,e,o){n?t.attachEvent("on"+e,o):t.addEventListener(e,o,!1)}function u(t){void 0!==t.stopPropagation?t.stopPropagation():t.cancelBubble=!0}function g(t){if(/^#[0-9a-zA-Z_\-]+$/.test(t))return[document.getElementById(t.replace("#",""))];var e=document.querySelectorAll(t);if(n){for(var o=[],i=0;i<e.length;i++)o.push(e[i]);return o}return Array.prototype.slice.call(e)}var h=function(t,e,o){t.className=t.className.replace(/position-\w+/,"position-"+e.position).replace(/align-\w+/,"align-"+e.align);var i=(window.pageXOffset||document.documentElement.scrollLeft)-(document.documentElement.clientLeft||0),n=(window.pageYOffset||document.documentElement.scrollTop)-(document.documentElement.clientTop||0);e.fixed&&(n=i=0);var l=t.attachedTo.getBoundingClientRect().left,a=t.attachedTo.getBoundingClientRect().top,s=t.attachedTo.offsetWidth,p=t.attachedTo.offsetHeight;if("up"===e.position?t.style.top=parseInt(a+n-t.offsetHeight)+"px":"down"===e.position?t.style.top=parseInt(a+n+p)+"px":"top"===e.align?t.style.top=parseInt(a+n)+"px":"bottom"===e.align?t.style.top=parseInt(a+n-(t.offsetHeight-p))+"px":t.style.top=parseInt(a+n-parseInt((t.offsetHeight-p)/2))+"px","up"===e.position||"down"===e.position?"left"===e.align?t.style.left=parseInt(l+i)+"px":"right"===e.align?t.style.left=parseInt(l+i-(t.offsetWidth-s))+"px":t.style.left=parseInt(l+i-parseInt((t.offsetWidth-s)/2))+"px":"left"===e.position?t.style.left=parseInt(l+i-t.offsetWidth)+"px":"right"===e.position&&(t.style.left=parseInt(l+i+s)+"px"),o){var r={position:e.position,align:e.align,fixed:e.fixed},c=parseInt(t.style.left.replace("px","")),f=parseInt(t.style.top.replace("px","")),d=c+t.offsetWidth,u=f+t.offsetHeight,g=(i=window.scrollX,n=window.scrollY,Math.max(document.documentElement.clientWidth,window.innerWidth||0)),m=Math.max(document.documentElement.clientHeight,window.innerHeight||0);"up"===e.position||"down"===e.position?(g<d?r.align="right":c<i&&(r.align="left"),f<n?r.position="down":n+m<u&&(r.position="up")):(m<u?r.align="bottom":f<n&&(r.align="top"),c<i?r.position="right":i+g<d&&(r.position="left")),h(t,r,!1)}},m={};d(window,"load",function(){d(n?document:window,"click",function(){for(key in m)/ visible$/.test(m[key].className)&&/:true:/.test(key)&&(m[key].className=m[key].className.replace(" visible",""))}),d(window,"resize",function(){for(key in m)/ visible$/.test(m[key].className)&&m[key].attachedTo&&h(m[key],m[key].tooltipInfo,!0)})});function y(t){var e=t.currentTarget||t.srcElement;e.title&&(e.setAttribute("data-tooltip",e.title),e.title=""),(e.tooltip.attachedTo=e).tooltip.innerHTML=e.getAttribute("data-tooltip"),e.tooltip.className+=" visible",h(e.tooltip,e.tooltip.tooltipInfo,!0)}function w(t){var e=t.currentTarget||t.srcElement;e.tooltip.className=e.tooltip.className.replace(" visible","")}return{add:function(t,e){var o="down",i="center",n=!1,l=!1,a=!1,s=!1,p=!1;e&&(e.position&&/^(up|down|left|right)$/i.test(e.position)&&(o=e.position.toLowerCase()),e.align&&/^(top|bottom|left|right)$/i.test(e.align)&&(("up"!==o&&"down"!==o||"left"!==e.align&&"right"!==e.align)&&("left"!==o&&"right"!==o||"top"!==e.align&&"bottom"!==e.align)||(i=e.align.toLowerCase())),l=e.clickable||e.onClick||e.onclick||!1,a=e.focusable||e.onFocus||e.onfocus||!1,s=e.fixed||e.positionFixed||!1,n=e.class||e.className||e.customClass||e.customClassName||!1,p=e.text||e.customText||!1);for(var r=function(t){if("string"==typeof t)return g(t);if(t.length){for(var e=[],o=0;o<t.length;o++)"string"==typeof t[o]?e=e.concat(g(t[o])):e.push(t[o]);return e}return[t]}(t),c=function(t,e,o,i,n){var l=t+":"+e+":"+o+":"+i;if(m[l])return m[l];var a=document.createElement("div");return a.className="tooltip position-"+t+" align-"+e,a.className+="left"===t||"right"===t?" position-horizontal":" position-vertical",i&&(a.className+=" "+i),a.style.position=n?"fixed":"absolute",a.style.zIndex="9000",a.style.top="0",a.style.left="0",a.attachedTo=null,a.tooltipInfo={position:t,align:e,fixed:n},o&&d(a,"click",u),m[l]=a,document.body.appendChild(a),a}(o,i,l||a,n,s),f=0;f<r.length;f++)p?r[f].setAttribute("data-tooltip",p):r[f].title&&r[f].setAttribute("data-tooltip",r[f].title),r[f].title="",r[f].tooltip=c,a?(d(r[f],"focus",y),d(r[f],"blur",w),d(r[f],"click",u)):l?(d(r[f],"click",y),d(r[f],"click",u)):(d(r[f],"mouseover",y),d(r[f],"mouseout",w))}}}();
+var MarcTooltips=function(){var n=/MSIE 8/.test(navigator.userAgent);function d(t,e,o){n?t.attachEvent("on"+e,o):t.addEventListener(e,o,!1)}function u(t){void 0!==t.stopPropagation?t.stopPropagation():t.cancelBubble=!0}function g(t){if(/^#[0-9a-zA-Z_\-]+$/.test(t))return[document.getElementById(t.replace("#",""))];var e=document.querySelectorAll(t);if(n){for(var o=[],i=0;i<e.length;i++)o.push(e[i]);return o}return Array.prototype.slice.call(e)}var h=function(t,e,o){t.className=t.className.replace(/position-\w+/,"position-"+e.position).replace(/align-\w+/,"align-"+e.align);var i=(window.pageXOffset||document.documentElement.scrollLeft)-(document.documentElement.clientLeft||0),n=(window.pageYOffset||document.documentElement.scrollTop)-(document.documentElement.clientTop||0);e.fixed&&(n=i=0);var l=t.attachedTo.getBoundingClientRect().left,a=t.attachedTo.getBoundingClientRect().top,s=t.attachedTo.offsetWidth,p=t.attachedTo.offsetHeight;if("up"===e.position?t.style.top=parseInt(a+n-t.offsetHeight)+"px":"down"===e.position?t.style.top=parseInt(a+n+p)+"px":"top"===e.align?t.style.top=parseInt(a+n)+"px":"bottom"===e.align?t.style.top=parseInt(a+n-(t.offsetHeight-p))+"px":t.style.top=parseInt(a+n-parseInt((t.offsetHeight-p)/2))+"px","up"===e.position||"down"===e.position?"left"===e.align?t.style.left=parseInt(l+i)+"px":"right"===e.align?t.style.left=parseInt(l+i-(t.offsetWidth-s))+"px":t.style.left=parseInt(l+i-parseInt((t.offsetWidth-s)/2))+"px":"left"===e.position?t.style.left=parseInt(l+i-t.offsetWidth)+"px":"right"===e.position&&(t.style.left=parseInt(l+i+s)+"px"),o){var r={position:e.position,align:e.align,fixed:e.fixed},c=parseInt(t.style.left.replace("px","")),f=parseInt(t.style.top.replace("px","")),d=c+t.offsetWidth,u=f+t.offsetHeight,g=(i=window.scrollX,n=window.scrollY,Math.max(document.documentElement.clientWidth,window.innerWidth||0)),m=Math.max(document.documentElement.clientHeight,window.innerHeight||0);"up"===e.position||"down"===e.position?(g<d?r.align="right":c<i&&(r.align="left"),f<n?r.position="down":n+m<u&&(r.position="up")):(m<u?r.align="bottom":f<n&&(r.align="top"),c<i?r.position="right":i+g<d&&(r.position="left")),h(t,r,!1)}},m={};d(window,"load",function(){d(n?document:window,"click",function(){for(key in m)/ visible$/.test(m[key].className)&&/:true:/.test(key)&&(m[key].className=m[key].className.replace(" visible",""))}),d(window,"resize",function(){for(key in m)/ visible$/.test(m[key].className)&&m[key].attachedTo&&h(m[key],m[key].tooltipInfo,!0)})});function y(t){var e=t.currentTarget||t.srcElement;e.title&&(e.setAttribute("data-tooltip",e.title),e.title=""),(e.tooltip.attachedTo=e).tooltip.textContent=e.getAttribute("data-tooltip"),e.tooltip.className+=" visible",h(e.tooltip,e.tooltip.tooltipInfo,!0)}function w(t){var e=t.currentTarget||t.srcElement;e.tooltip.className=e.tooltip.className.replace(" visible","")}return{add:function(t,e){var o="down",i="center",n=!1,l=!1,a=!1,s=!1,p=!1;e&&(e.position&&/^(up|down|left|right)$/i.test(e.position)&&(o=e.position.toLowerCase()),e.align&&/^(top|bottom|left|right)$/i.test(e.align)&&(("up"!==o&&"down"!==o||"left"!==e.align&&"right"!==e.align)&&("left"!==o&&"right"!==o||"top"!==e.align&&"bottom"!==e.align)||(i=e.align.toLowerCase())),l=e.clickable||e.onClick||e.onclick||!1,a=e.focusable||e.onFocus||e.onfocus||!1,s=e.fixed||e.positionFixed||!1,n=e.class||e.className||e.customClass||e.customClassName||!1,p=e.text||e.customText||!1);for(var r=function(t){if("string"==typeof t)return g(t);if(t.length){for(var e=[],o=0;o<t.length;o++)"string"==typeof t[o]?e=e.concat(g(t[o])):e.push(t[o]);return e}return[t]}(t),c=function(t,e,o,i,n){var l=t+":"+e+":"+o+":"+i;if(m[l])return m[l];var a=document.createElement("div");return a.className="tooltip position-"+t+" align-"+e,a.className+="left"===t||"right"===t?" position-horizontal":" position-vertical",i&&(a.className+=" "+i),a.style.position=n?"fixed":"absolute",a.style.zIndex="9000",a.style.top="0",a.style.left="0",a.attachedTo=null,a.tooltipInfo={position:t,align:e,fixed:n},o&&d(a,"click",u),m[l]=a,document.body.appendChild(a),a}(o,i,l||a,n,s),f=0;f<r.length;f++)p?r[f].setAttribute("data-tooltip",p):r[f].title&&r[f].setAttribute("data-tooltip",r[f].title),r[f].title="",r[f].tooltip=c,a?(d(r[f],"focus",y),d(r[f],"blur",w),d(r[f],"click",u)):l?(d(r[f],"click",y),d(r[f],"click",u)):(d(r[f],"mouseover",y),d(r[f],"mouseout",w))}}}();
 
 function onScroll(){
 	var h=document.getElementById('header-top').getBoundingClientRect().height;
