@@ -425,6 +425,104 @@ Horse.syncTackToKeyPouch=function(horse, options){
 	return addedIds;
 };
 
+/* ================= 马具关联删除 / 清理 =================
+ * 与「自动补入关键物品」对称的三条规则：
+ * 1) 删除马匹后，其鞍/韁若不再被任何剩余马匹使用，则连带删除关键物品袋中的马具；
+ * 2) 多匹马共用同一马具时，只要还有一匹在用就保留（按当前马匹引用实时计数）；
+ * 3) 直接删除关键物品袋中的鞍/韁时，把所有引用它的马匹选择清空（马匹本身保留）。
+ * 马具 ID 形如 GameRomHorseSaddle_01 / GameRomHorseReins_00L。 */
+Horse.getTackKind=function(tackId){
+	if(typeof tackId!=='string')
+		return null;
+	var m=tackId.match(/^GameRomHorse(Saddle|Reins)_/);
+	return m?m[1]:null;
+};
+Horse._tackTableForKind=function(kind){
+	return kind==='Saddle'?Horse.SADDLES:Horse.REINS;
+};
+Horse._tackPropForKind=function(kind){
+	return kind==='Saddle'?'saddles':'reins';
+};
+
+/* 同步马具的驿站拥有旗标（与 syncTackToKeyPouch / fixItemAvailabilityFlag 同一变量） */
+Horse.setTackOwnershipFlag=function(tackId, value){
+	var kind=Horse.getTackKind(tackId);
+	if(!kind || typeof Variable==='undefined')
+		return;
+	try{
+		var flag=new Variable('OwnedCustomizableHorseTack_'+kind+'.'+tackId, 'Bool');
+		if(!!flag.value!==!!value){
+			flag.value=!!value;
+			flag.save();
+		}
+	}catch(e){}
+};
+
+/* 当前所有马匹正在引用的马具计数：{马具ID: 引用它的马匹数} */
+Horse.getReferencedTackIds=function(){
+	var refs={};
+	try{
+		if(typeof SavegameEditor==='undefined' || !SavegameEditor.pouches || !SavegameEditor.pouches.horses)
+			return refs;
+		SavegameEditor.pouches.horses.items.forEach(function(h){
+			var pairs=[['saddles',Horse.SADDLES],['reins',Horse.REINS]];
+			pairs.forEach(function(pair){
+				var tackId=Horse.resolveTackId(pair[1], h[pair[0]]);
+				if(tackId && tackId!=='None')
+					refs[tackId]=(refs[tackId]||0)+1;
+			});
+		});
+	}catch(e){}
+	return refs;
+};
+
+/* 关键物品袋中的某件鞍/韁被删除后：清空所有马匹对它的选择（模型值+下拉显示），
+   并清除拥有旗标。不触发 change 事件，避免反向再把马具加回来。返回被清空的马匹数。 */
+Horse.clearReferencesToTack=function(tackId){
+	var kind=Horse.getTackKind(tackId);
+	if(!kind)
+		return 0;
+	var prop=Horse._tackPropForKind(kind);
+	var table=Horse._tackTableForKind(kind);
+	var noneHash=hash('None');
+	var cleared=0;
+	try{
+		if(typeof SavegameEditor==='undefined' || !SavegameEditor.pouches || !SavegameEditor.pouches.horses)
+			return 0;
+		SavegameEditor.pouches.horses.items.forEach(function(h){
+			if(Horse.resolveTackId(table, h[prop])!==tackId)
+				return;
+			h[prop]=noneHash;
+			if(h._htmlInputs && h._htmlInputs[prop])
+				h._htmlInputs[prop].value=String(noneHash);
+			cleared++;
+		});
+	}catch(e){}
+	Horse.setTackOwnershipFlag(tackId,false);
+	return cleared;
+};
+
+/* 马匹已从 horses 袋移除后调用：删除不再被任何剩余马匹引用的马具关键物品。
+   必须在 pouch.remove 完成之后调用（引用计数基于剩余马匹）。
+   返回被连带删除的马具 ID 数组。 */
+Horse.removeUnusedTackItems=function(){
+	var removedIds=[];
+	try{
+		if(typeof SavegameEditor==='undefined' || !SavegameEditor.pouches || !SavegameEditor.pouches.key)
+			return removedIds;
+		var refs=Horse.getReferencedTackIds();
+		var keyPouch=SavegameEditor.pouches.key;
+		/* 先快照再删除，避免遍历中数组变化；_removeItem('key') 内部会走 key 钩子清旗标 */
+		keyPouch.items.slice().forEach(function(item){
+			if(Horse.getTackKind(item.id) && !refs[item.id]){
+				SavegameEditor._removeItem('key', item);
+				removedIds.push(item.id);
+			}
+		});
+	}catch(e){}
+	return removedIds;
+};
+
 /* 语言切换后，已渲染马匹行内的枚举下拉不会自动重建，这里按最新词条原地刷新 */
 Horse.refreshSelectLabels=function(){
 	if(!document.getElementById)

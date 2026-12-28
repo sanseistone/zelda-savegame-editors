@@ -164,8 +164,10 @@ var BOTW_I18N=(function(){
 "unmarked"
 ],
 [
-"存档编辑器 &ndash; 塞尔达传说：旷野之息",
-"Savegame Editor &ndash; The legend of Zelda: Breath of the wild"
+/* <title> 中的 &ndash; 会被浏览器解析为真实的 – 字符，document.title 取到的是解码后文本，
+   故词典键/值必须用真实 en-dash（U+2013），不能写字面 &ndash;，否则英文模式匹配不到、标题一直是中文 */
+"存档编辑器 – 塞尔达传说：旷野之息",
+"Savegame Editor – The legend of Zelda: Breath of the wild"
 ],
 [
 "《塞尔达传说：旷野之息》存档编辑器",
@@ -206,6 +208,14 @@ var BOTW_I18N=(function(){
 [
 "添加箭矢",
 "Add arrows"
+],
+[
+"一键补齐全部箭矢",
+"Add all arrow types"
+],
+[
+"一键补齐箭矢：新增 %d 种，每种数量 999",
+"Added missing arrows: %d type(s), 999 per type"
 ],
 [
 "6 种箭矢均已存在，未添加新物品",
@@ -845,7 +855,12 @@ var BOTW_I18N=(function(){
 		[" 匹马吗？"," horses?"],
 		["确定删除所选的 ","Delete the selected "],
 		["已删除 ","Deleted "],
-		[" 匹马，请点击“保存更改”写回存档"," horses. Click \"Save changes\" to write the save back."]
+		[" 匹马，请点击“保存更改”写回存档"," horses. Click \"Save changes\" to write the save back."],
+		["；已连带删除 ","; cascade-deleted "],
+		[" 件无马匹使用的鞍/韁"," unused saddle/reins item(s)"],
+		["；对应鞍/韁已自动加入重要物品","; its saddle/reins were added to Key Items automatically"],
+		["马鞍/缰绳已自动加入重要物品","Saddle/reins added to Key Items automatically"],
+		["重要物品袋已满，无法自动加入马具","Key Items pouch is full; could not add horse tack automatically"]
 	]);
 
 	/* 马匹列表式布局表头/状态词 */
@@ -875,7 +890,8 @@ var BOTW_I18N=(function(){
 		_en2zh[PAIRS[i][1]]=_en2zh[PAIRS[i][1]] || PAIRS[i][0];
 	}
 
-	var _lang='zh';
+	/* 启动/导入界面默认英文；用户在语言选择器中切换后仍以 botw_lang 持久化记忆 */
+	var _lang='en';
 	var _dataZH=null, _dataEN=null;
 
 	function _translate(str){
@@ -939,9 +955,10 @@ var BOTW_I18N=(function(){
 		var block=document.createElement('div');
 		block.id='container-language';
 		block.className='text-center';
+		/* 选项顺序：English 在上、中文（简体）在下；当前选中值仍由 selectEl.value=_lang 决定，与排列无关 */
 		block.innerHTML='<label for="select-language">'+_translate('语言')+'</label> <select id="select-language">'
-			+'<option value="zh">'+_translate('中文（简体）')+'</option>'
 			+'<option value="en">English</option>'
+			+'<option value="zh">'+_translate('中文（简体）')+'</option>'
 			+'</select>';
 
 		var dragzone=document.getElementById('dragzone');
@@ -963,9 +980,9 @@ var BOTW_I18N=(function(){
 		apply:_applyEverything,
 		hasPair:function(str){ return !!(_zh2en[str] || _en2zh[str]); },
 		init:function(){
-			var lang='zh';
+			var lang='en';
 			try{
-				lang=localStorage.getItem('botw_lang') || 'zh';
+				lang=localStorage.getItem('botw_lang') || 'en';
 			}catch(e){}
 			this.set(lang);
 

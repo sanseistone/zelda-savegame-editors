@@ -30,7 +30,7 @@ caches.keys().then(function(cacheNames){
 });
 
 var PRECACHE_ID='zelda-botw-editor';
-var PRECACHE_VERSION='v23m';
+var PRECACHE_VERSION='v27';
 var PRECACHE_URLS=[
 	//is hashes file too big for cacheing?
 	'/savegame-editors/zelda-botw/','/savegame-editors/zelda-botw/index.html',
@@ -48,7 +48,10 @@ var PRECACHE_URLS=[
 	'/savegame-editors/zelda-botw/assets/bg_black.jpg',
 	'/savegame-editors/zelda-botw/assets/bg_white.jpg',
 	'/savegame-editors/savegame-editor.js',
-	'/savegame-editors/master-var-zh.js'
+	'/savegame-editors/master-var-zh.js',
+	/* file:// 下 Safari 禁止子目录页面经 ../ 加载父目录脚本，游戏目录内保留本地副本 */
+	'/savegame-editors/zelda-botw/savegame-editor.js',
+	'/savegame-editors/zelda-botw/master-var-zh.js'
 ];
 
 

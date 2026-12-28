@@ -70,26 +70,27 @@
   <h1>塞尔达存档编辑器 · 功能对比报告</h1>
   <div class="sub">
     对比对象：<b>原版</b>（上游 marcrobledo/savegame-editors 的 zelda-botw / zelda-totk 原样） ⇄ <b>本轮修改版</b>（
-    <code>savegame-editors-master</code> 与 <code>savegame-editors-1.4</code> 两份已同步）
+    主工作副本 <code>savegame-editors/savegame-editors</code>；截至 12-27 的改动已同步 <code>savegame-editors-master</code> 与 <code>savegame-editors-1.4</code> 两份镜像；<b>12-28 新增条目目前仅在 GitHub 主副本，两份旧镜像尚未同步</b>）
   </div>
   <div class="badges">
-    <span class="badge">旷野之息 <b>js/locale 2026122705 / data 2026122701 / css 2026122704 / SW v21m</b></span>
-    <span class="badge">王国之泪 <b>totk.js v28 / variables v2 / equipment v12 / autobuilder v11 / exp-calculator v2 / css v14 / batch v36 / locale 2705 / SW v23</b></span>
-    <span class="badge">语言：<b>中文（简体）+ 英文</b></span>
-    <span class="badge">验收：<b>node --check + 真实 Chrome CDP 端到端 + 导出重载回归 + 下载事件计数</b></span>
-    <span class="badge">更新：<b>2026-12-27（覆盖至第 20 轮中文化完善）</b></span>
+    <span class="badge">旷野之息 <b>js 2026122802 / locale 2026122804 / data 2026122701 / css 2026122705 / 共享库副本 2026122803 / SW v26</b></span>
+    <span class="badge">王国之泪 <b>totk.js v31 / locale loader v18 / zh 语言包 2026122803 / horse v3 / batch v38 / pouch v8 / variables v2 / equipment v12 / css v15 / SW v30</b></span>
+    <span class="badge">语言：<b>中文（简体 / 繁体）+ 英文等 13 种</b></span>
+    <span class="badge">验收：<b>node --check + 真实 Chrome CDP 端到端 + Safari 信标实测 + 导出重载回归 + 下载事件计数</b></span>
+    <span class="badge">更新：<b>2026-12-28（马匹鞍韁关联、按钮满额禁用、Safari 本地打开修复、标题随语言切换）</b></span>
   </div>
 </header>
 
 <h2>一、总体结论</h2>
 <div class="cards">
   <div class="card"><div class="n">2</div><div class="l">项目（旷野之息 / 王国之泪）保持一致交互与排版</div></div>
-  <div class="card"><div class="n">21</div><div class="l">旷野之息对比条目（新增 / 修改 / 缺陷修复）</div></div>
-  <div class="card"><div class="n">18</div><div class="l">王国之泪对比条目（含蓝图删除与安全修复）</div></div>
+  <div class="card"><div class="n">22</div><div class="l">旷野之息对比条目（新增 / 修改 / 缺陷修复）</div></div>
+  <div class="card"><div class="n">20</div><div class="l">王国之泪对比条目（含蓝图删除、马匹关联与按钮态）</div></div>
   <div class="card"><div class="n">1</div><div class="l">明确未实现需求（旷野之息「袋子大小」）</div></div>
 </div>
 <p class="mute">原版是纯手动编辑：只提供物品选择、数值输入与少量一键工具，界面为英文；本轮的改动集中在「中文界面」「数值语义明确化」「批量操作」「完成度/履历可视化」「本地 file:// 可用性」，以及 2026-12-26/27 追加的「马匹页列表化与批量管理」「装备完整复制」「王国之泪蓝图部件标注/安全新建/删除」「保存流程缺陷修复」等方向。</p>
 <div class="note">2026-12-27 增补：旷野之息马匹页按王国之泪样式整体重构（状态栏表头 + 序号/勾选/图标/名称卡 + 两列编辑区 + 底部工具条），武器/弓箭/盾牌行菜单恢复并增强「复制」，并修复点一次「保存更改」弹出两个保存框的缺陷；王国之泪新增蓝图删除（安全逆压缩 + 指针平移）与紧凑单行工具条，并修复蓝图空槽新建可能写坏存档的严重问题（详见下文对应条目）。</div>
+<div class="note" style="border-left-color:#2f855a;background:#f0fff4;">2026-12-28 增补（两作规则对齐）：①<b>马匹 ↔ 鞍具/缰绳关联</b>——删马按实时引用计数连带删除无人使用的鞍/缰（多马共用保留）；只删重要物品中的鞍/缰时清空所有引用马的对应下拉但<b>保留马</b>；加马/手选鞍缰自动补物品。旷野之息此前无任何关联，本次全套补齐。②王国之泪「一键最大化数值/最大数量」按钮在勾选物品数量全部已达上限时<b>自动灰色禁用</b>，手动改值即时刷新。③修复 <b>Safari 直接双击打开本地 file:// 页面时导入存档入口不出现</b>的问题（WebKit 禁止子目录页经 <code>../</code> 加载父目录脚本，改为游戏目录内自包含副本）。④两作<b>浏览器标签页标题随语言切换</b>（默认英文显示英文标题）。详见下文新增条目。</div>
 
 <h2>二、旷野之息（zelda-botw）</h2>
 <table>
@@ -159,6 +160,11 @@
       <td class="k">添加马与马种译名</td>
       <td class="old">无添加马功能；24 种通用野生马类型（GameRomHorse00–23）在下拉与名称处显示原始 ID</td>
       <td class="new"><span class="tag t-new">新增</span>工具条「添加马」在首个空登记槽默认添加<b>巨大马</b>（GameRomHorse00L + 巨马专用鬃毛 / 巨大马鞍 / 缰绳），槽满时提示改选类型；按钮名按用户要求为「添加马」；为 00–23 号通用马补「普通马 NN / Horse NN」中英编号标签（不覆盖伊波娜 / 皇家白马 / 巨大马 / 山神 / 骷髅马等已有专名）；名称卡品种名随中 / 英语言切换刷新</td>
+    </tr>
+    <tr>
+      <td class="k">马匹 ↔ 鞍具 / 缰绳关联（12-28）</td>
+      <td class="old">两作均无关联：加马不会自动给重要物品袋补鞍 / 缰；删马后鞍 / 缰永久残留；直接删袋中鞍 / 缰，马匹上下拉仍保留已失效的选择</td>
+      <td class="new"><span class="tag t-new">新增</span>确认 BOTW 鞍缰机制与 TOTK 一致（重要物品袋物品 + 马槽 String64 字段，仅无拥有旗标）后全套对齐：①<b>添加巨马 / 手动给马选鞍缰</b>自动把对应 <code>GameRomHorseSaddle_*</code> / <code>GameRomHorseReins_*</code> 补入「其他 / 重要物品」袋（去重、数量 1、挂载物品行）；②<b>删马</b>（勾选批量或单删）后按 5 个马槽实时统计引用数，仅当某件鞍 / 缰<b>不再被任何剩余马匹使用</b>时才连带删除；多匹马共用同一件则保留，toast 报告连带删除清单；③<b>只删袋中鞍 / 缰</b>（行内删除 / 批量删除）时清空所有引用该物品的马槽字段与对应下拉（<code>select-horseN-saddles/reins</code>），<b>马与其他字段保留</b>；④级联删物品按公共 deleteSelected 同口径整体压缩物品数组并同步 FLAGS / FLAGSV 装备属性数组，删除后全量 load + showTab 重建 UI。CDP 实测：两槽共用删一匹保留、删最后一匹两件连带删除；真实确认弹窗行内删鞍 → 下拉清空而马与缰不受影响；批量删缰同理</td>
     </tr>
     <tr>
       <td class="k">保存更改（双弹窗缺陷修复）</td>
@@ -293,6 +299,16 @@
       <td class="new"><span class="tag t-chg">改进</span>工具行改为专用紧凑 flex 不换行布局：按钮缩到 66–87px（去 min-width、padding 5×10、字号 13、图标 14），下拉限宽 300px 可弹性收缩，极窄宽度横向滚动；顺序固定为 下拉 → 预览 → 导出 → 导入 → 删除（红色按钮在最右）。1269 / 1100 / 1024px 宽与中英文下实测五控件同一基线</td>
     </tr>
     <tr>
+      <td class="k">马匹 ↔ 鞍具 / 缰绳关联（12-28）</td>
+      <td class="old">手动加马虽已能自动补鞍 / 缰，但删马后鞍 / 缰残留在重要物品袋；直接删袋中鞍 / 缰时马匹下拉仍指向已删除物品；无引用计数</td>
+      <td class="new"><span class="tag t-fix">修复 / 新增</span>在 <code>Horse</code> 类新增马具 ID 识别、<code>getReferencedTackIds()</code> 全马引用计数、<code>clearReferencesToTack()</code>（字段写 <code>hash('None')</code> 并同步下拉 value）、<code>removeUnusedTackItems()</code>；删除入口统一汇聚到 <code>SavegameEditor._removeItem</code>（行内单删警告 / 确认弹窗、批量 <code>_deleteItems</code> 全部接入），删马后仅删除引用数为 0 的鞍 / 缰并 toast 清单，多马共用保留；删袋中鞍 / 缰则清空所有引用马的对应选择、同步清拥有旗标，马数量不变。实测中还修复了级联删除时对应页签行未渲染导致 <code>removeChild(undefined)</code> 中断清理循环的隐患（正是旧版删马后残留的原因之一）。CDP 覆盖唯一马删除、两马共用保留、最后一匹才删、反向删物品、真实确认弹窗与批量删除 UI 全链路</td>
+    </tr>
+    <tr>
+      <td class="k">最大化按钮满额禁用（12-28）</td>
+      <td class="old">箭矢等数量已是上限（如 999）时，「一键最大化数值」按钮仍为可点击白底态</td>
+      <td class="new"><span class="tag t-new">新增</span>批量条 <code>updateBar</code> 新增 <code>_selectedHasMaximizable()</code>（判定与实际执行的 <code>maximizeSelected</code> 完全对齐，重要物品仅 KEY_COUNTABLE 可计数）：未勾选或<b>勾选物品数量全部已达各自上限</b>时按钮 <code>disabled</code> 灰显（复用批量条禁用 opacity 0.45 样式）并附「所选物品的数量均已达上限」悬停提示；数量输入框手动提交 change 后立即刷新工具条（改 50 恢复可用、改回 999 立即变灰）。箭矢 / 材料 / 料理 / 装置 / 重要物品共用同一按钮，规则统一生效；CDP 实测箭头 999 灰显、手动 50 可用、点击后回 999 重新置灰、材料混合选择（999+105）可用 / 全满置灰</td>
+    </tr>
+    <tr>
       <td class="k">提示文案</td>
       <td class="old">混合英文 / 未翻译的弹窗与 Toast</td>
       <td class="new"><span class="tag t-chg">改进</span>删除确认、批量操作提示、余料字段名、说明文字、蓝图失败文案全部中文化并补齐中英词条；履历积分编辑器 65 种敌人 × 5 项统计标签中文化；地图标记编辑器标题、字段（标记颜色/位置、传送标记索引/位置/朝向、图钉图标/所在层/位置）以及颜色、图标、天空/地面/地底全部枚举值均按当前语言显示</td>
@@ -310,6 +326,8 @@
     <tr><td class="k">本地可用性</td><td class="old">大师编辑器依赖同源 fetch</td><td class="new">fetch 失败即回退到脚本加载，双击 <code>index.html</code> 也能用；无需搭本地服务器</td></tr>
     <tr><td class="k">高风险写入护栏</td><td class="old">定长覆盖写，越界 / 空槽场景可砸断长度链（蓝图事故）</td><td class="new">王国之泪蓝图空槽改为按类型表整段插入 / 压缩 + 指针平移 + 重载状态，<code>writeBinary</code> 长度越界直接拒绝；旷野之息箭矢不再误入装备菜单，弓属性槽仅统计 <code>Weapon_*</code> 装备，并通过真实 Chrome 复制 / 删除 / 重载回归</td></tr>
     <tr><td class="k">交付与校验</td><td class="old">—</td><td class="new">每次改动：<code>node --check</code> → 真实 Chrome + CDP 无头端到端（HTTP 本地服务注入 <code>FORCE_HTTPS=false</code> 绕过跳转、加载真实存档、几何 / 二进制 / 导出重载断言，0 异常）；早期轮次使用 Selenium + Firefox（<code>file://</code>）；按惯例递增资源 <code>?v= / ?version=</code> 与 Service Worker 缓存版本号</td></tr>
+    <tr><td class="k">Safari 本地 file:// 兼容（12-28）</td><td class="old">在 Safari（含无痕 / 右键新窗口）直接打开子目录 <code>index.html</code> 时，<b>导入存档拖放区不出现</b>，只剩静态头部与语言框；Chrome / Firefox 与 HTTP 部署正常</td><td class="new"><span class="tag t-fix">修复</span>经 Safari 捕获阶段错误信标 + 最小隔离实验定位根因：<b>WebKit 对 file:// 实施目录边界限制，子目录文档禁止经 <code>../</code> 加载父目录子资源</b>（与查询串无关，同目录 / 子目录正常），导致两作共同依赖的 <code>../savegame-editor.js</code>、<code>../master-var-zh.js</code> 资源错误、拖放区创建回调未执行。修复：两个游戏目录各放一份本地副本（<code>savegame-editor.js</code> / <code>master-var-zh.js</code>），index.html 改引 <code>./</code> 同目录路径，SW 预缓存清单同步本地绝对路径并 bump（TOTK v30 / BOTW v26）。Safari 实测两作 <code>#dragzone</code> / <code>#file-load</code> / <code>MarcFile</code> 全部就绪、0 脚本错误；Chrome HTTPS 回归只加载游戏目录内副本</td></tr>
+    <tr><td class="k">标签页标题随语言（12-28）</td><td class="old">BOTW 默认英文下浏览器标签页标题仍为中文；TOTK 切换语言时标题从不更新（始终英文）</td><td class="new"><span class="tag t-fix">修复</span>两作统一：默认英文显示英文标题，切简 / 繁中文即显示对应中文标题，偏好持久化后重载正确。关键坑：HTML <code>&lt;title&gt;</code> 中的 <code>&amp;ndash;</code> 被解码为真实 en-dash「–」，翻译键必须用真实字符而不能写字面 <code>&amp;ndash;</code>（BOTW 词典此前因此匹配失败；TOTK 则是 <code>_applyStartup</code> 从未设置 <code>document.title</code>，本次补上并加简 / 繁词条）。CDP 遍历 en → zh → zh_alt → en 及持久化重载全部通过</td></tr>
   </tbody>
 </table>
 
@@ -320,6 +338,9 @@
   <li><b>旷野之息（12-26/27 追加）</b>：真实 Chrome + CDP 无头加载样例存档，覆盖按钮组排序、马匹列表与添加 / 删除、通用马中英译名；弓箭页实测将 13 把弓与 6 种箭矢渲染到独立容器，箭矢仅显示数量与删除，拥有独立全选 / 添加 / 最大化 / 删除工具条且不影响弓的勾选与属性槽；装备复制验证名称 / 耐久 / FLAGS / FLAGSV 与重载后界面一致，批量删箭矢后弓属性保持逐项不变。</li>
   <li><b>王国之泪</b>：启动页示例存档，覆盖启动页中文化、重要物品上限、驿站点数联动、耐久三按钮、余料上限与自动填充、装备行说明、批量三态、大师编辑器兜底。蓝图部分：按 <code>zelda-totk.hashes.js</code> 的类型表识别 1779 个指针型 hash，回归验证删除 6688B 后再次插入逐字节还原、<code>checkValidSavegame()</code> 通过；同时把卢比设为界面允许的最大值 999996，删除和插入蓝图后卢比均保持不变。</li>
   <li><b>存档关联</b>：清除/解锁 / 复制 / 删除类操作后检查内存存档缓冲（标记位、计数器、String64 字段、哈希指针）与 <code>_flushToBuffer()</code> 写入结果，确保保存文件后游戏内生效。</li>
+  <li><b>12-28 马匹关联（两作）</b>：真实存档 + CDP 全场景——TOTK 加巨马后 key 袋出现 00L 鞍 / 缰；删唯一马两件连带删除、两马共用删一匹保留删第二匹清空；直接 <code>_removeItem('key',…)</code> 删鞍后所有引用马 saddles 为 <code>hash('None')</code>、模型字段与下拉同步而马数量不变；行内确认框与勾选批量删除真实链路通过。BOTW 验证 <code>addGiantHorse()</code> 槽位 + 物品袋各 1 件、两槽共用引用计数、<code>deleteSelectedHorses</code> 确认回调级联与 load 重建、<code>deleteItem</code> / <code>deleteSelected('other')</code> 后 String64 缓冲与 <code>select-horseN-*</code> 下拉清空、马保留。</li>
+  <li><b>12-28 按钮态 / 标题</b>：CDP 断言最大化按钮在箭头 999 勾选时 <code>disabled=true</code> + 透明度 0.45 + tooltip，手动 50 / 点击最大化 / 取消勾选 / 材料混合选择各态正确；两作标题用全新 profile 验证默认 en、切换 zh / zh_alt、切回 en、localStorage 持久化后重载六种状态。</li>
+  <li><b>12-28 Safari file://</b>：本机 Safari 实际打开 <code>file://</code> 页面，注入捕获阶段 error 监听 + HTTP 图片信标取得资源错误证据，并用 A/B/C/D 四个最小探针隔离出「<code>../</code> 父目录引用被拒、同目录引用成功」；修复后同法复测两作 <code>dragzone=true</code>；另用 Chrome 159 无头 HTTPS 做回归确认无副作用。</li>
 </ul>
 
 <h2>六、已知限制与待确认</h2>
@@ -335,10 +356,14 @@
   <li><b>王国之泪蓝图事故</b>：若存档已被旧版空槽写入逻辑破坏（长度前缀被覆盖），该副本不可修复；需使用模拟器内未损坏的 slot 原件重做，已验证原件完好。</li>
   <li><b>王国之泪蓝图删除</b>与其它编辑操作一样只改内存，需点「保存更改」导出后生效；删除采用整段压缩 + 指针平移（文件总长度不变），已用真实存档验证，但仍建议首次使用前备份存档。</li>
   <li><b>旷野之息保存提示</b>：首次通过 http 打开时点「保存更改」会出现一次「风险自负 / 我明白了」免责提示，确认后写入 3 天 cookie，期间不再出现；<code>file://</code> 直接打开则不弹该提示。</li>
+  <li><b>镜像同步范围（12-28）</b>：本报告 12-28 新增的马匹关联、按钮禁用、Safari 修复、标题联动等改动目前<b>只存在于 GitHub 主副本 <code>savegame-editors/savegame-editors</code></b>；工作区 <code>savegame-editors-master</code> 与 <code>savegame-editors-1.4</code> 两份镜像仍停留在 12-27/旧版，需要时再按用户指示同步。</li>
+  <li><b>Safari 修复的副本维护</b>：为绕过 WebKit 的 <code>file://</code> 目录边界限制，<code>savegame-editor.js</code> 与 <code>master-var-zh.js</code> 在 <code>zelda-totk/</code>、<code>zelda-botw/</code> 各有一份同内容本地副本；今后若修改根目录这两个共享文件，需同步复制到 4 个副本，否则本地双击版与 HTTP 版会出现行为差异。</li>
+  <li><b>王国之泪测试存档的拥有旗标</b>：样例 <code>progress.sav</code> 的变量表中查不到 <code>OwnedCustomizableHorseTack_*</code> 旗标哈希，写旗标会抛异常（代码 try/catch 静默跳过）；不影响鞍 / 缰物品的增删与马匹下拉规则，真实存档若缺该旗标同样安全降级。</li>
 </ol>
 
 <footer>
-  初版生成于 2026-12-25 · 最近更新 2026-12-27（第 18–24 轮：按类型表修复蓝图指针平移、未知版本/Mod 字段不再误阻断自建蓝图删除、BotW 弓箭页拆为弓 / 箭矢独立列表且 6 种箭矢去重添加并默认 999、BotW/TotK 的一键补齐与普通分类添加按钮均在目录全部拥有后灰显禁用并在删除后恢复、蓝图删除后空槽状态明确提示、履历积分与地图标记编辑器字段/枚举全面中文化；清理版本库中的 .DS_Store 与分享 ZIP 并由 .gitignore 忽略）<br/>
+  初版生成于 2026-12-25 · 最近更新 2026-12-28（当日新增：两作马匹↔鞍具/缰绳引用计数关联删除与反向清空；TOTK 一键最大化按钮满额灰显及手动改值联动；Safari file:// 下 <code>../</code> 父目录脚本被拒导致导入入口缺失的根因修复（共享库本地化副本 + SW 清单）；两作标签页标题随中/英文切换并修正 <code>&amp;ndash;</code> 真实字符匹配问题）。<br/>
+  历史更新 2026-12-27（第 18–24 轮：按类型表修复蓝图指针平移、未知版本/Mod 字段不再误阻断自建蓝图删除、BotW 弓箭页拆为弓 / 箭矢独立列表且 6 种箭矢去重添加并默认 999、BotW/TotK 的一键补齐与普通分类添加按钮均在目录全部拥有后灰显禁用并在删除后恢复、蓝图删除后空槽状态明确提示、履历积分与地图标记编辑器字段/枚举全面中文化；清理版本库中的 .DS_Store 与分享 ZIP 并由 .gitignore 忽略）<br/>
   覆盖范围：旷野之息 <code>zelda-botw</code>、王国之泪 <code>zelda-totk</code>；原版指上游 <code>savegame-editors-master</code> 未修改状态，「修改版」为当前工作区实际代码。
 </footer>
 

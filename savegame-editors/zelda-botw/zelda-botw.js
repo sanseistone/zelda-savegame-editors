@@ -1019,6 +1019,60 @@ SavegameEditor={
 		return null;
 	},
 
+	/* 一键补齐全部 6 种箭矢：每种一个槽位、数量按上限 999，已存在的种类跳过 */
+	addAllArrows:function(){
+		try{
+			var optGroup=this.selectItem && this.selectItem.categories? this.selectItem.categories.arrows : null;
+			if(!optGroup || !optGroup.children.length){
+				MarcDialogs.alert(_('添加物品失败：当前分类（arrows）没有可选物品。'));
+				return;
+			}
+
+			var owned={};
+			for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+				var ownedName=this._loadItemName(i);
+				if(!ownedName)
+					break;
+				owned[ownedName]=true;
+			}
+
+			var added=[];
+			for(var a=0; a<BOTW_ARROW_TYPES.length; a++){
+				var arrowId=BOTW_ARROW_TYPES[a];
+				if(owned[arrowId])
+					continue;
+				if(!optGroup.querySelector('option[value="'+arrowId+'"]'))
+					continue;
+
+				/* 找下一个空槽（与 addItem 的槽位探测口径一致） */
+				var slot=0;
+				while(slot<this.Constants.MAX_ITEMS && (document.getElementById('number-item'+slot) || document.getElementById('select-item'+slot)))
+					slot++;
+				if(slot>=this.Constants.MAX_ITEMS){
+					this.showToast(_('物品数量已达上限（')+this.Constants.MAX_ITEMS+_(' 个），无法继续添加。'));
+					break;
+				}
+
+				this._writeItemName(slot, arrowId);
+				var row=this._createItemRow(slot, 'arrows', true);
+				document.getElementById('container-arrows').appendChild(row);
+				owned[arrowId]=true;
+				added.push(arrowId);
+			}
+
+			this.onRowSelectChange('arrows');
+			this.refreshAddAllButtons();
+
+			if(added.length){
+				this.showToast(_('一键补齐箭矢：新增 %d 种，每种数量 999').replace('%d', added.length));
+			}else{
+				this.showToast(_('6 种箭矢均已存在，未添加新物品'));
+			}
+		}catch(e){
+			MarcDialogs.alert(_('添加物品失败：')+e.message);
+		}
+	},
+
 	/* 普通“添加物品”目录是否已全部拥有；按当前语言显示名判断，
 	   因此同名别名（Get_ 前缀、x0 后缀等）不会被误判为缺失。 */
 	_isItemCatalogComplete:function(cat,optGroup){
@@ -1077,6 +1131,7 @@ SavegameEditor={
 		[
 			['add-item-main-button',mainAddComplete],
 			['add-arrow-button',allArrows],
+			['add-all-arrows-button',allArrows],
 			['add-all-armor-button',allArmors],
 			['add-all-materials-button',allMaterials],
 			['add-all-food-button',allFoods],
@@ -1346,12 +1401,20 @@ SavegameEditor={
 		}
 	},
 	setHorseSaddle:function(i,val){
-		if(i<5)
+		if(i<5){
 			this._writeString64(this.Offsets.HORSE_SADDLES, val, i);
+			/* 选中具体马鞍后，确保重要物品袋中拥有该马鞍 */
+			if(this._isHorseTackId(val))
+				this._ensureHorseTackItems([val]);
+		}
 	},
 	setHorseReins:function(i,val){
-		if(i<5)
+		if(i<5){
 			this._writeString64(this.Offsets.HORSE_REINS, val, i);
+			/* 选中具体缰绳后，确保重要物品袋中拥有该缰绳 */
+			if(this._isHorseTackId(val))
+				this._ensureHorseTackItems([val]);
+		}
 	},
 	setHorseType:function(i,val){
 		if(currentEditingItem<6){
@@ -1469,9 +1532,33 @@ SavegameEditor={
 				SavegameEditor.setHorseRowVisible(s,false);
 				SavegameEditor.refreshHorseIdentity(s);
 			}
+
+			/* 级联：删除不再被任何剩余马匹引用的鞍/韁重要物品（多马共用则保留） */
+			var cascadeCount=0;
+			try{
+				var refs=SavegameEditor._getHorseTackReferences();
+				var unusedTack=[];
+				for(var ii=0; ii<SavegameEditor.Constants.MAX_ITEMS; ii++){
+					var itemName=SavegameEditor._loadItemName(ii);
+					if(itemName==='')
+						break;
+					if(SavegameEditor._isHorseTackId(itemName) && !refs[itemName])
+						unusedTack.push(itemName);
+				}
+				if(unusedTack.length){
+					cascadeCount=SavegameEditor._removeItemsByNames(unusedTack);
+					/* 物品数组已整体压缩，重建全部列表并停留在马匹页，保证重要物品页 DOM 同步 */
+					SavegameEditor.load();
+					showTab('horses');
+				}
+			}catch(e){ console.error('BOTW horse tack cascade error:', e); }
+
 			SavegameEditor._resetHorseSelection();
 			SavegameEditor.refreshAddAllButtons();
-			SavegameEditor.showToast(_('已删除 ')+slots.length+_(' 匹马，请点击“保存更改”写回存档'));
+			var msg=_('已删除 ')+slots.length+_(' 匹马，请点击“保存更改”写回存档');
+			if(cascadeCount)
+				msg+=_('；已连带删除 ')+cascadeCount+_(' 件无马匹使用的鞍/韁');
+			SavegameEditor.showToast(msg);
 		});
 	},
 
@@ -1512,7 +1599,167 @@ SavegameEditor={
 		this.syncHorseSelection();
 		this.refreshAddAllButtons();
 
-		this.showToast(_('已在马匹 #')+(slot+1)+_(' 添加巨大马，请点击“保存更改”写回存档'));
+		/* 与 TOTK 一致：添加马时自动把其马鞍/缰绳补入重要物品袋（静默，提示合并到下方） */
+		var addedTack=this._ensureHorseTackItems([SADDLE, REINS], {silent:true});
+
+		var msg=_('已在马匹 #')+(slot+1)+_(' 添加巨大马，请点击“保存更改”写回存档');
+		if(addedTack.length)
+			msg+=_('；对应鞍/韁已自动加入重要物品');
+		this.showToast(msg);
+	},
+
+	/* ===== 马鞍/缰绳 ↔ 重要物品关联（规则与王国之泪一致） =====
+	   BOTW 的鞍/韁本身就是「重要物品」袋中的物品（GameRomHorseSaddle 系列、GameRomHorseReins 系列），
+	   马匹槽 String64 字段存物品 ID；BOTW 没有 TOTK 的自定义拥有旗标，物品即拥有记录。
+	   规则：选/加马具→自动补物品；删马→连带删无马使用的马具（多马共用则保留）；
+	   删马具物品→清空马匹上的对应选择，马匹保留。 */
+	_isHorseTackId:function(id){
+		return typeof id==='string' && /^GameRomHorse(Saddle|Reins)_/.test(id);
+	},
+	/* 扫描 5 个登记马槽当前引用的全部鞍/韁，返回 {马具ID: 引用马匹数} */
+	_getHorseTackReferences:function(){
+		var refs={};
+		for(var s=0;s<5;s++){
+			['HORSE_SADDLES','HORSE_REINS'].forEach(function(offKey){
+				var id=SavegameEditor._readString64(SavegameEditor.Offsets[offKey], s);
+				if(SavegameEditor._isHorseTackId(id))
+					refs[id]=(refs[id]||0)+1;
+			});
+		}
+		return refs;
+	},
+	/* 确保重要物品袋中存在指定鞍/韁；缺失则在第一个空物品槽新增（数量 1）并补行。
+	   返回本次新加入的 ID 数组。 */
+	_ensureHorseTackItems:function(ids, options){
+		options=options||{};
+		var added=[];
+		if(!tempFile || !this.Offsets || !ids || !ids.length)
+			return added;
+		try{ this._flushToBuffer(); }catch(e){}
+
+		var existing={};
+		for(var i=0;i<this.Constants.MAX_ITEMS;i++){
+			var n=this._loadItemName(i);
+			if(n==='') break;
+			existing[n]=i;
+		}
+		var self=this;
+		ids.forEach(function(tackId){
+			if(!self._isHorseTackId(tackId) || existing[tackId]!==undefined)
+				return;
+			var slot=0;
+			while(slot<self.Constants.MAX_ITEMS && self._loadItemName(slot)!=='')
+				slot++;
+			if(slot>=self.Constants.MAX_ITEMS){
+				if(!options.silent && self.showToast)
+					self.showToast(_('重要物品袋已满，无法自动加入马具'));
+				return;
+			}
+			self._writeItemName(slot, tackId);
+			tempFile.writeU32(self._getItemQuantityOffset(slot), 1);
+			var row=self._createItemRow(slot, 'other', true);
+			var container=document.getElementById('container-other');
+			if(container) container.appendChild(row);
+			existing[tackId]=slot;
+			added.push(tackId);
+		});
+
+		if(added.length){
+			try{ this.onRowSelectChange('other'); }catch(e){}
+			if(!options.silent && this.showToast){
+				var names=added.map(function(id){
+					return (BOTW_Data.Translations[6] && BOTW_Data.Translations[6].items && BOTW_Data.Translations[6].items[id]) || id;
+				}).join('、');
+				this.showToast(_('马鞍/缰绳已自动加入重要物品')+'：'+names);
+			}
+		}
+		return added;
+	},
+	/* 从共享物品数组中移除指定 ID 的物品，装备附加属性数组同步压缩（口径同 deleteSelected）。
+	   只写内存缓冲，不重建 DOM，由调用方决定是否 load() 刷新。返回实际移除件数。 */
+	_removeItemsByNames:function(names){
+		if(!names || !names.length || !tempFile)
+			return 0;
+		var remove={};
+		names.forEach(function(n){ if(n) remove[n]=true; });
+		this._flushToBuffer();
+
+		var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
+		var modifiers={weapons:[], bows:[], shields:[]};
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			var equipmentName=this._loadItemName(i);
+			if(equipmentName==='')
+				break;
+			var equipmentCat=this._getEquipmentCategory(equipmentName);
+			if(!equipmentCat)
+				continue;
+			var key=flagKeys[equipmentCat];
+			var p=modifiers[equipmentCat].length;
+			modifiers[equipmentCat].push({
+				flag:tempFile.readU32(this.Offsets['FLAGS_'+key]+p*8),
+				value:tempFile.readU32(this.Offsets['FLAGSV_'+key]+p*8)
+			});
+		}
+
+		var items=[], counters={weapons:0, bows:0, shields:0};
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			var name=this._loadItemName(i);
+			if(name==='')
+				break;
+			var item={
+				name:name,
+				quantity:tempFile.readU32(this._getItemQuantityOffset(i))
+			};
+			var equipmentCat=this._getEquipmentCategory(name);
+			if(equipmentCat && modifiers[equipmentCat][counters[equipmentCat]]){
+				item.flag=modifiers[equipmentCat][counters[equipmentCat]].flag;
+				item.flagValue=modifiers[equipmentCat][counters[equipmentCat]].value;
+			}
+			if(equipmentCat)
+				counters[equipmentCat]++;
+			items.push(item);
+		}
+
+		var remaining=items.filter(function(it){ return !remove[it.name]; });
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			this._writeItemName(i, '');
+			tempFile.writeU32(this._getItemQuantityOffset(i), 0);
+		}
+		['weapons','bows','shields'].forEach(function(cat){
+			var fk=flagKeys[cat];
+			for(var p=0; p<SavegameEditor.Constants.MAX_ITEMS; p++){
+				tempFile.writeU32(SavegameEditor.Offsets['FLAGS_'+fk]+p*8, 0);
+				tempFile.writeU32(SavegameEditor.Offsets['FLAGSV_'+fk]+p*8, 0);
+			}
+		});
+		var positions={weapons:0, bows:0, shields:0};
+		for(var i=0; i<remaining.length; i++){
+			var it=remaining[i];
+			this._writeItemName(i, it.name);
+			tempFile.writeU32(this._getItemQuantityOffset(i), it.quantity);
+			var ec=this._getEquipmentCategory(it.name);
+			if(it.flag!==undefined && ec){
+				var fk=flagKeys[ec];
+				var pos=positions[ec]++;
+				tempFile.writeU32(this.Offsets['FLAGS_'+fk]+pos*8, it.flag);
+				tempFile.writeU32(this.Offsets['FLAGSV_'+fk]+pos*8, it.flagValue);
+			}
+		}
+		return items.length-remaining.length;
+	},
+	/* 某件鞍/韁被删除后：清空 5 个马槽中对它的选择（缓冲字段+下拉），返回清空的槽位数 */
+	_clearHorseRefsToTack:function(tackId){
+		var cleared=0;
+		for(var s=0;s<5;s++){
+			[['HORSE_SADDLES','saddles'],['HORSE_REINS','reins']].forEach(function(m){
+				if(SavegameEditor._readString64(SavegameEditor.Offsets[m[0]], s)===tackId){
+					SavegameEditor._writeString64(SavegameEditor.Offsets[m[0]], '', s);
+					setValue('horse'+s+'-'+m[1], '');
+					cleared++;
+				}
+			});
+		}
+		return cleared;
 	},
 
 	_arrayToSelectOpts:function(arr){
@@ -2331,6 +2578,11 @@ SavegameEditor={
 				items.push(item);
 			}
 
+			/* 记录被删物品中的鞍/韁：删除后需清空马匹槽里的对应选择（马匹保留） */
+			var removedTackNames=indexes.map(function(idx){
+				return items[idx] && self._isHorseTackId(items[idx].name)? items[idx].name : null;
+			}).filter(Boolean);
+
 			var remaining=[];
 			for(var i=0; i<items.length; i++){
 				if(indexes.indexOf(i)===-1)
@@ -2371,6 +2623,10 @@ SavegameEditor={
 			self.load();
 			showTab(tab);
 				self.onRowSelectChange(cat);
+			/* 鞍/韁物品被删：清空所有马匹上对它的选择（load 已重建，这里直接改缓冲+下拉） */
+			removedTackNames.forEach(function(tackName){
+				try{ self._clearHorseRefsToTack(tackName); }catch(e){ console.error(e); }
+			});
 		});
 	},
 
@@ -2531,6 +2787,10 @@ SavegameEditor={
 			MarcDialogs.close();
 			self.load();
 			showTab(tab);
+			/* 行内删除的是鞍/韁物品：清空马匹上的对应选择，马匹保留 */
+			if(self._isHorseTackId(removedName)){
+				try{ self._clearHorseRefsToTack(removedName); }catch(e){ console.error(e); }
+			}
 		});
 	}
 }

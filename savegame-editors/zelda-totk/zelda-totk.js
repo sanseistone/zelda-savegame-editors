@@ -554,15 +554,36 @@ SavegameEditor={
 	_removeItem:function(catId, itemToRemove){
 		var pouch=this.pouches[catId];
 		var removedItem=pouch.remove(itemToRemove);
+		var cascadeTack=[];
 		if(removedItem){
-			document.getElementById('container-'+catId).removeChild(removedItem._htmlRow);
-			
+			/* 编程式级联删除（如删马连带删马具）可能发生在对应页签行尚未构建时，
+			   _htmlRow 为空或已不在容器中，需空值保护 */
+			var rowEl=removedItem._htmlRow;
+			var containerEl=document.getElementById('container-'+catId);
+			if(rowEl && containerEl && rowEl.parentNode===containerEl)
+				containerEl.removeChild(rowEl);
+
 			if(catId==='arrows')
 				SavegameEditor.refreshAddArrowsButton();
+
+			/* 马具关联清理（全部删除入口——行菜单/单删/批量删——都汇聚于此） */
+			if(typeof Horse!=='undefined'){
+				try{
+					if(catId==='horses'){
+						/* 马已移出袋：连带删除不再被剩余马匹使用的鞍/韁（多马共用则保留） */
+						cascadeTack=Horse.removeUnusedTackItems();
+					}else if(catId==='key' && Horse.getTackKind(removedItem.id)){
+						/* 鞍/韁被直接删除：清空马匹上的对应选择，马匹保留 */
+						Horse.clearReferencesToTack(removedItem.id);
+					}
+				}catch(e){ console.error('horse tack cascade error:', e); }
+			}
 
 			if(window.TOTK_Batch)
 				TOTK_Batch.updateBar(catId);
 		}
+		/* cascadeTack 供批量删除聚合提示；行内单删调用方也可读取 */
+		return {item:removedItem, cascadeTack:cascadeTack};
 	},
 
 	addItem:function(catId, itemId, quantity){
@@ -1576,17 +1597,24 @@ SavegameEditor={
 			};
 			fileReader.readAsText(importFile);
 		});
+		/* 行内单删马匹时，若连带删除了无人使用的鞍/韁，给出提示 */
+		var notifyTackCascade=function(res){
+			if(res && res.cascadeTack && res.cascadeTack.length && typeof UI!=='undefined' && UI.toast){
+				var names=res.cascadeTack.map(function(id){ return _(id); }).join('、');
+				UI.toast(_('Unused horse tack removed with horses: %s').replace('%s', names), 'delete');
+			}
+		};
 		$('#dropdown-item-button-delete').on('click', function(evt){
 			var showWarning=$('#checkbox-delete-item-warning').prop('checked');
 			if(showWarning){
 				$('#modal-delete-item-text').html(_('Are you sure you want to delete %s?').replace('%s', '<strong>'+currentEditingItem.getItemTranslation()+'</strong>'))
 				UI.modal('delete-item');
 			}else{
-				SavegameEditor._removeItem(currentEditingItem.category, currentEditingItem);
+				notifyTackCascade(SavegameEditor._removeItem(currentEditingItem.category, currentEditingItem));
 			}
 		});
 		$('#btn-delete-item-confirm').on('click', function(evt){
-			SavegameEditor._removeItem(currentEditingItem.category, currentEditingItem);
+			notifyTackCascade(SavegameEditor._removeItem(currentEditingItem.category, currentEditingItem));
 		});
 
 
@@ -2058,6 +2086,44 @@ SavegameEditor={
 
 	refreshAddArrowsButton:function(){
 		document.getElementById('button-add-arrows').disabled=!!this.pouches.arrows.items.length;
+	},
+
+	/* 王国之泪游戏内只有一种箭矢（NormalArrow）：
+	   点击「增加箭矢」直接以该物品数量上限（默认 999）新增，
+	   若已存在则直接把数量补到上限。 */
+	addArrow:function(){
+		var catId='arrows';
+		var pouch=this.pouches[catId];
+		var arrowId=Item.AVAILABILITY[catId][0];
+		var maxQuantity=Item.getMaximumQuantity(arrowId);
+		var existing=pouch.findItemById(arrowId);
+		var newItem;
+
+		if(existing){
+			existing.quantity=maxQuantity;
+			Pouch.updateItemRow(existing);
+			newItem=existing;
+		}else{
+			if(pouch.isFull()){
+				console.warn('not enough space in '+catId);
+				return false;
+			}
+			newItem=pouch.add({id:arrowId, quantity:maxQuantity});
+			document.getElementById('container-'+catId).appendChild(Pouch.updateItemRow(newItem));
+			if(window.TOTK_Batch)
+				TOTK_Batch.updateBar(catId);
+			Pouch.scrollToItem(newItem);
+		}
+
+		var equipIndex=new Variable('Pouch.Arrow.EquipIndex', 'IntArray');
+		if(equipIndex.value[0]===-1){
+			equipIndex.value[0]=0;
+			equipIndex.save();
+			UI.toast(_('Fixed arrows equip index'));
+		}
+		this.refreshAddArrowsButton();
+
+		return maxQuantity;
 	},
 	
 	retranslateSelectOptions:function(options){

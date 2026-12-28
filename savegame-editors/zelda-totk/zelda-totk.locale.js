@@ -14,6 +14,11 @@ var Locale=(function(ui){
 	var _troubleshootingLinkUrl=null;
 	/* 启动界面（标题、提示、语言选择、拖放区）的静态文案 */
 	var _applyStartup=function(){
+		/* 浏览器标签页标题随语言切换。注意 <title> 里的 &ndash; 被解码为真实 – 字符，
+		   词条键必须使用真实 en-dash（U+2013），否则匹配不上 */
+		if(document.title)
+			document.title=Locale._('Savegame Editor – The legend of Zelda: Tears of the Kingdom');
+
 		var h1=document.querySelector('#header-top h1');
 		if(h1)
 			h1.innerHTML=Locale._('Savegame Editor for The legend of Zelda: TOTK');
@@ -103,7 +108,7 @@ var Locale=(function(ui){
 					ui.toast('Unexpected error: can\'t download locale file', 'locale');
 					_setSelectLanguageStatus(true);
 				}
-				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122705';
+				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026122803';
 				document.head.appendChild(script);
 			}
 		},

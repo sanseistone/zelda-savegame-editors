@@ -178,6 +178,9 @@ Pouch._onChangeInputNumberFix=function(evt){
 	else
 		this.item[this.propertyName]=newVal;
 	Pouch.updateItemRow(this.item);
+	/* 数量等数值手动提交后，同步批量条按钮状态（如数量改为上限后灰化「一键最大化数值」） */
+	if(window.TOTK_Batch && typeof TOTK_Batch.updateBar==='function' && this.item.category)
+		TOTK_Batch.updateBar(this.item.category);
 }
 Pouch._onChangeInputTextFix=function(evt){
 	var newVal=this.value.substr(0, this.maxLength);

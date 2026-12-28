@@ -489,6 +489,32 @@ var TOTK_Batch=(function(){
 			return [];
 		return pouch.items.filter(function(item){ return item._htmlCheckbox && item._htmlCheckbox.checked; });
 	}
+	/* 勾选物品中是否还存在「数量未到上限、可被最大化」的项。
+	   与 maximizeSelected 的可最大化判定保持一致（重要物品仅 KEY_COUNTABLE 可计数）；
+	   全部已达上限（或选中的都是不可计数唯一物品）时返回 false，
+	   用于把「一键最大化数值」按钮置灰禁用。 */
+	function _selectedHasMaximizable(category){
+		var container=_getContainer(category);
+		if(!container)
+			return false;
+		var hasMaximizable=false;
+		Array.prototype.forEach.call(container.querySelectorAll('.row-item'), function(row){
+			if(hasMaximizable)
+				return;
+			var checkbox=row.querySelector('input.item-select');
+			if(!checkbox || !checkbox.checked)
+				return;
+			var quantityInput=row.querySelector('.row-item-right input');
+			var item=quantityInput? quantityInput.item : null;
+			if(!item || typeof quantityInput.maxValue!=='number')
+				return;
+			if(category==='key' && (typeof Item==='undefined' || Item.KEY_COUNTABLE.indexOf(item.id)===-1))
+				return;
+			if(item.quantity!==quantityInput.maxValue)
+				hasMaximizable=true;
+		});
+		return hasMaximizable;
+	}
 
 	/* 在分类列表上方生成「全选」和属性名称说明 */
 	function _buildTools(category, firstRow){
@@ -853,7 +879,9 @@ var TOTK_Batch=(function(){
 			if(maximizeButton){
 				maximizeButton.innerText=(catId==='food')? _('Max quantity') : _('Maximize values');
 				maximizeButton.style.display=(itemCount===0)? 'none':'';
-				maximizeButton.disabled=(count===0);
+				/* 未勾选，或勾选物品的数量均已到各自上限时，按钮灰色不可点 */
+				maximizeButton.disabled=(count===0 || !_selectedHasMaximizable(catId));
+				maximizeButton.title=maximizeButton.disabled && count>0? _('All selected quantities are already at maximum') : '';
 			}
 			var deleteButton=bar.querySelector('.batch-delete');
 			if(deleteButton){
@@ -956,16 +984,26 @@ var TOTK_Batch=(function(){
 	}
 	function _deleteItems(category, pouch, selected){
 		var total=0;
+		var cascadeTack=[];
 		selected.slice().forEach(function(item){
 			var remainingBefore=pouch.items.length;
-			SavegameEditor._removeItem(category, item);
+			var res=SavegameEditor._removeItem(category, item);
 			if(pouch.items.length<remainingBefore)
 				total++;
+			if(res && res.cascadeTack && res.cascadeTack.length)
+				res.cascadeTack.forEach(function(id){
+					if(cascadeTack.indexOf(id)===-1) cascadeTack.push(id);
+				});
 		});
 
 		updateBar(category);
 		if(total>0 && typeof UI!=='undefined' && UI.toast)
 			UI.toast(_('Items deleted: %s').replace('%s', total), 'delete');
+		/* 删马连带清理的鞍/韁单独提示，让用户知道关键物品袋也被联动删除 */
+		if(cascadeTack.length && typeof UI!=='undefined' && UI.toast){
+			var names=cascadeTack.map(function(id){ return _(id); }).join('、');
+			UI.toast(_('Unused horse tack removed with horses: %s').replace('%s', names), 'delete');
+		}
 	}
 
 	function refreshLabels(){

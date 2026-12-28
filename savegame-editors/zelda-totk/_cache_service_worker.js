@@ -30,7 +30,7 @@ caches.keys().then(function(cacheNames){
 });
 
 var PRECACHE_ID='zelda-totk-editor';
-var PRECACHE_VERSION='v24';
+var PRECACHE_VERSION='v30';
 var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/','/savegame-editors/zelda-totk/index.html',
 	'/savegame-editors/zelda-totk/zelda-totk.css',
@@ -57,6 +57,8 @@ var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/locale/zelda-totk.locale.en',
 
 	'/savegame-editors/master-var-zh.js',
+	/* file:// 下 Safari 禁止子目录页面经 ../ 加载父目录脚本，游戏目录内保留本地副本 */
+	'/savegame-editors/zelda-totk/master-var-zh.js',
 
 	'/savegame-editors/zelda-totk/favicon.png',
 
@@ -85,7 +87,8 @@ var PRECACHE_URLS=[
 	'/savegame-editors/zelda-totk/assets/bg_black.jpg',
 	'/savegame-editors/zelda-totk/assets/bg_white.jpg',
 
-	'/savegame-editors/savegame-editor.js'
+	'/savegame-editors/savegame-editor.js',
+	'/savegame-editors/zelda-totk/savegame-editor.js'
 ];
 
 
