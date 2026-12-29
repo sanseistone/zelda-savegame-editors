@@ -7,13 +7,13 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, wii u, zelda, breath of the wild, botw, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122705" media="all"/>
-	<script type="text/javascript" src="../savegame-editor.js?v=2026122803"></script>
+	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026122903" media="all"/>
+	<script type="text/javascript" src="../savegame-editor.js?v=2026122901"></script>
 	<script type="text/javascript" src="./zelda-botw.js?v=2026122802"></script>
 	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122701"></script>
 	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122701"></script>
 	<script type="text/javascript" src="./zelda-botw.durability.js?v=2026122562"></script>
-	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122805"></script>
+	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026122901"></script>
 	<script type="text/javascript" src="./zelda-botw.locations.js?v=2026122562"></script>
 	<script type="text/javascript" src="./zelda-botw.icons.js?v=2026122562"></script>
 	<script type="text/javascript" src="./master-var-zh.js?v=2026122803"></script>
@@ -37,9 +37,7 @@
 	</div>
 	<div id="toolbar" class="hidden padding-vertical">
 		<div class="row wrapper">
-			<div class="twelve columns text-center">
-				<span id="span-version"></span>
-				|
+			<div id="nav">
 				<button id="tab-button-home" title="主页" class="tab-button active" onclick="showTab('home')"><i class="tab-icon home"></i></button>
 				<button id="tab-button-weapons" title="武器" class="tab-button" onclick="showTab('weapons')"><i class="tab-icon weapons"></i></button>
 				<button id="tab-button-bows" title="弓箭" class="tab-button" onclick="showTab('bows')"><i class="tab-icon bows"></i></button>
@@ -50,7 +48,9 @@
 				<button id="tab-button-other" title="重要物品" class="tab-button" onclick="showTab('other')"><i class="tab-icon other"></i></button>
 				<button id="tab-button-horses" title="马匹" class="tab-button" onclick="showTab('horses')"><i class="tab-icon horses"></i></button>
 				<button id="tab-button-master" title="大师编辑器" class="tab-button" onclick="showTab('master')"><i class="tab-icon master"></i></button>
-				| <button class="button with-icon icon3" onclick="closeFile()">关闭文件</button>
+			</div>
+			<div id="toolbar-actions">
+				<button class="button with-icon icon3" onclick="closeFile()">关闭文件</button>
 				<button class="button colored blue with-icon icon9" onclick="saveChanges()">保存更改</button>
 			</div>
 		</div>
@@ -66,35 +66,39 @@
 	<div id="tab-home">
 		<!-- RUPEES -->
 		<h3 class="border-red">基本数值</h3>
-		<div class="row">
+		<div class="row mb-5">
+			<div class="ten columns"><label>游戏版本</label></div>
+			<div class="two columns text-right"><span id="span-version"></span></div>
+		</div>
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-rupees">卢比</label></div>
 			<div class="two columns"><input id="number-rupees" class="full-width" type="text" /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-mons">魔币（Mon）</label></div>
 			<div class="two columns"><input id="number-mons" class="full-width" type="text" /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-relic-gerudo">乌尔波扎的愤怒·剩余次数</label></div>
 			<div class="two columns text-right"><input id="number-relic-gerudo" class="small" type="text" /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-relic-goron">达尔克尔的守护·剩余次数</label></div>
 			<div class="two columns text-right"><input id="number-relic-goron" class="small" type="text" /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-relic-rito">力巴尔的勇猛·剩余次数</label></div>
 			<div class="two columns text-right"><input id="number-relic-rito" class="small" type="text" /></div>
 		</div>
-		<div class="row" id="row-motorcycle">
+		<div class="row mb-5" id="row-motorcycle">
 			<div class="ten columns"><label for="checkbox-motorcycle">大师摩托</label></div>
 			<div class="two columns text-right"><input id="checkbox-motorcycle" type="checkbox" value="1" /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="number-playtime">游玩时长</label></div>
 			<div class="two columns"><input type="text" id="number-playtime" class="text-right full-width" disabled /></div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="select-max-hearts">最大心心</label></div>
 			<div class="two columns">
 				<select id="select-max-hearts" class="full-width">
@@ -131,7 +135,7 @@
 				</select>
 			</div>
 		</div>
-		<div class="row">
+		<div class="row mb-5">
 			<div class="ten columns"><label for="select-max-stamina">最大精力</label></div>
 			<div class="two columns">
 				<select id="select-max-stamina" class="full-width">
@@ -149,7 +153,7 @@
 				</select>
 			</div>
 		</div>
-		<div class="row" style="margin-top:10px">
+		<div class="row mb-5">
 			<div class="ten columns">难度系数</div>
 			<div class="two columns text-right">
 				<span id="span-scale-score"></span>

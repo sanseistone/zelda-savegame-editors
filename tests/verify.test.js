@@ -89,6 +89,7 @@ function createSandbox() {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'savegame-editor.js'), 'utf8'), sandbox, { filename: 'savegame-editor.js' });
+  sandbox._realSetValue = sandbox.setValue;
   sandbox.setValue = function () {};
   sandbox._ = text => text;
   sandbox.MarcDialogs = { alert(m) { sandbox._alert = m; }, confirm() {}, open() {}, close() {} };
@@ -445,4 +446,21 @@ test('BOTW 完整加载流程与失败后界面恢复', () => {
   assert.notEqual(s.document.getElementById('dragzone').style.display, 'none');
   assert.equal(s.document.getElementById('the-editor').style.display, 'none');
   assert.equal(s.tempFile, null);
+});
+
+test('setValue 保留预期的 <small> 标记并转义其它 HTML', () => {
+  const s = createSandbox();
+  const counter = s.document.register('span-pin-counter', 'span');
+  s._realSetValue('pin-counter', '0<small>/300</small>');
+  assert.equal(counter.innerHTML, '0<small>/300</small>');
+
+  s._realSetValue('pin-counter', '<img src=x onerror=alert(1)><small onclick=evil()>/300</small>');
+  assert.equal(
+    counter.innerHTML,
+    '&lt;img src=x onerror=alert(1)&gt;&lt;small onclick=evil()&gt;/300&lt;/small&gt;'
+  );
+
+  const input = s.document.register('float-pos-x', 'input');
+  s._realSetValue('pos-x', 12.5);
+  assert.equal(input.value, 12.5);
 });

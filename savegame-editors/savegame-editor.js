@@ -578,10 +578,15 @@ function get(e){return document.getElementById(e)}
 function getField(field){
 	return document.getElementById('input-'+field) || document.getElementById('number-'+field) || document.getElementById('float-'+field) || document.getElementById('checkbox-'+field) || document.getElementById('select-'+field) || document.getElementById('span-'+field) || document.getElementById(field)
 }
+/* 转义 HTML 特殊字符，避免存档中的任意文本被当作标记解析 */
+function escapeHTMLText(s){
+	return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function setValue(f,val){
 	var field=getField(f);
 	if(/^span-/.test(field.id)){
-		field.textContent=val;
+		/* 仅放行计数器与版本号使用的成对 <small>...</small> 标记，其余内容一律转义 */
+		field.innerHTML=escapeHTMLText(val).replace(/&lt;small&gt;([\s\S]*?)&lt;\/small&gt;/g,'<small>$1</small>');
 	}else{
 		field.value=val;
 	}

@@ -45,6 +45,8 @@ tr:hover{background-color:#250e0e}
 .columns.c10,.columns.ten{width:82.33333%}
 .columns.c11,.columns.eleven{width:90.66667%}
 .columns.c12,.columns.twelve{width:99%}
+/* 首页「基本数值」行间距，与王国之泪编辑器一致 */
+.mb-5{margin-bottom:5px}
 
 /* grid box */
 .row-items{
@@ -332,7 +334,6 @@ i.tab-icon.master{background-position-x:-288px;}
 #toolbar{
 	padding:8px
 }
-#span-version:hover{text-decoration:underline}
 #header h1{display:none}
 #header h1 img{vertical-align:middle}
 

@@ -20,6 +20,10 @@ var BOTW_I18N=(function(){
 "Modifier"
 ],
 [
+"数值",
+"Value"
+],
+[
 "耐久度",
 "Durability"
 ],
@@ -214,6 +218,18 @@ var BOTW_I18N=(function(){
 "Add all arrow types"
 ],
 [
+"一键补齐全部防具",
+"Add all armor"
+],
+[
+"一键补齐全部材料",
+"Add all materials"
+],
+[
+"一键补齐顶级料理",
+"Add all top-tier food"
+],
+[
 "一键补齐箭矢：新增 %d 种，每种数量 999",
 "Added missing arrows: %d type(s), 999 per type"
 ],
@@ -268,6 +284,10 @@ var BOTW_I18N=(function(){
 [
 "保存更改",
 "Save changes"
+],
+[
+"游戏版本",
+"Game version"
 ],
 [
 "基本数值",
