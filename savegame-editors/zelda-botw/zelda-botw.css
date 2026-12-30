@@ -515,6 +515,11 @@ button{
 button.small{
 	min-width:1px
 }
+/* 按钮内图标（SVG），与王国之泪编辑器的 .octicon 保持一致 */
+.octicon{
+	vertical-align:middle;
+	max-height:24px
+}
 button:hover{
 	text-shadow:none;
 	border-color:#999999
@@ -1100,7 +1105,11 @@ button.no-text.with-icon:before{margin-right:0px}
 
 
 /* ===== 完成度卡片（参考王国之泪编辑器） ===== */
+/* 3 列等宽网格铺满页面宽度，左右边缘与区块标题对齐（与王国之泪编辑器一致） */
 .completionism-grid{
+	display:grid;
+	grid-template-columns:repeat(3,minmax(0,1fr));
+	gap:10px 4px;
 	margin-bottom:10px;
 	text-align:center;
 }
@@ -1108,10 +1117,10 @@ button.no-text.with-icon:before{margin-right:0px}
 	margin-bottom:10px;
 }
 .container-counter.completionism-card{
-	width:286px;
-	min-width:286px;
+	width:auto;
+	min-width:0;
 	padding:10px 8px;
-	margin:0 4px 10px;
+	margin:0;
 	vertical-align:top;
 	box-sizing:border-box;
 	text-align:center;
@@ -1214,6 +1223,14 @@ button.no-text.with-icon:before{margin-right:0px}
 	cursor:not-allowed;
 	color:#c8ac5a;
 }
+/* 完成度卡片窄屏折行：放在基础网格规则之后，保证覆盖 3 列布局 */
+@media only screen and (max-width:721px){
+	.completionism-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media only screen and (max-width:481px){
+	.completionism-grid{grid-template-columns:minmax(0,1fr)}
+}
+
 /* 成对的文字按钮始终只显示一个 */
 .container-counter button.is-complete{
 	display:none !important;

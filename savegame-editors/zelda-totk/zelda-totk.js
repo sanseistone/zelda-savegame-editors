@@ -2487,11 +2487,12 @@ SavegameEditor={
 		el.dispatchEvent(evt);
 	},
 	/* 首页每个数值字段的「最大化 / 初始化」范围：下拉取首尾选项，数值取上下限；
-	   initValue 用于初始化不等于首项的字段（最大心初始化对应初始 3 颗心） */
+	   initValue 用于初始化不等于首项的字段（最大心初始化对应初始 3 颗心）；
+	   maxValue 用于最大化不取末项的字段（最大精力最大化为 3 圈，末项无限精力仅手动选择） */
 	_basicStatSpecs:{
 		'number-rupees':{max:999999, min:0},
 		'select-max-hearts':{select:true, initValue:'12'},
-		'select-max-stamina':{select:true},
+		'select-max-stamina':{select:true, maxValue:'1161527296'},
 		'select-max-battery':{select:true},
 		'number-pony-points':{max:999999, min:0},
 		'number-pouch-size-swords':{max:20, min:9},
@@ -2505,6 +2506,8 @@ SavegameEditor={
 		var value;
 		if(!maximize && typeof spec.initValue==='string')
 			value=spec.initValue;
+		else if(maximize && typeof spec.maxValue==='string')
+			value=spec.maxValue;
 		else if(spec.select)
 			value=this._statOptionValue(id, maximize);
 		else

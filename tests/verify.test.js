@@ -661,7 +661,7 @@ test('BOTW 地图标记独立区块、分类清除与英杰技能按钮常驻', 
   const compHeading = html.indexOf('<h3 class="border-red">完成度</h3>');
   assert.ok(mapHeading > 0 && compHeading > mapHeading, '地图标记区块在完成度之前');
   assert.match(html, /id="map-pins-edit"[\s\S]*?id="count-map-pins"/);
-  assert.match(html, /onclick="clearMapPins\(\)">移除所有地图标记<\/button>/);
+  assert.match(html, /onclick="clearMapPins\(\)"><img [^>]*octicon_pin_slash\.svg[^>]*\/> 移除所有地图标记<\/button>/);
   assert.match(html, /id="number-map-pins-to-add"/);
   assert.match(fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.locale.js'), 'utf8'), /"移除所有地图标记",\s*"Remove all map pins"/);
 
@@ -682,7 +682,13 @@ test('BOTW 地图标记独立区块、分类清除与英杰技能按钮常驻', 
   assert.equal((compSection.match(/data-completion-unlock="/g) || []).length, 12, '每个分类成对解锁/初始化按钮');
   assert.equal((compSection.match(/data-completion-pin="/g) || []).length, 10, '5 个分类成对标记/取消标记按钮');
   const botwCss = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
-  assert.match(botwCss, /\.container-counter\.completionism-card\{[^}]*width:286px/);
+  assert.match(botwCss, /\.completionism-grid\{[^}]*display:grid[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,
+    '完成度卡片 3 列等宽网格铺满页面宽度');
+  assert.match(botwCss, /\.container-counter\.completionism-card\{[^}]*width:auto[^}]*margin:0/,
+    '卡片不再使用固定宽度与左右外边距');
+  assert.doesNotMatch(botwCss, /\.container-counter\.completionism-card\{[^}]*width:286px/);
+  assert.match(botwCss, /@media only screen and \(max-width:721px\)\{[\s\S]*?\.completionism-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+  assert.match(botwCss, /@media only screen and \(max-width:481px\)\{[\s\S]*?\.completionism-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
   assert.match(botwCss, /\.progress-bar\{/);
   assert.match(botwCss, /\.progress\.complete\{[^}]*#2ba46b/);
   assert.match(botwCss, /\.completionism-pin-actions\.is-disabled button:disabled\{[^}]*opacity/);
@@ -800,6 +806,21 @@ test('TOTK 首页数值快捷操作与完成度全项解锁/初始化/标记按�
   SE.initializeBasicStat('select-max-hearts');
   assert.equal(heartsEl.value, '12', '最大心初始化回到初始 3 颗心（value 12）');
   assert.deepEqual(changed, ['rupees', 'rupees', 'hearts', 'hearts']);
+
+  // 最大精力：最大化限定 3 圈，末项无限精力保留为手动可选，不参与最大化
+  assert.equal(SE._basicStatSpecs['select-max-stamina'].maxValue, '1161527296', '最大精力最大化上限为 3 圈');
+  const totkStaminaSelect = html.slice(html.indexOf('<select id="select-max-stamina"'), html.indexOf('</select>', html.indexOf('<select id="select-max-stamina"')));
+  assert.match(totkStaminaSelect, /<option value="1161527296">3 wheels<\/option>\s*<option value="1342177279">\*Infinite<\/option>/, '无限精力保留为手动可选下拉项');
+  const staminaEl = s._elements['select-max-stamina'] = s._makeEl('select');
+  staminaEl.options = [{ value: '1148846080' }, { value: '1150681088' }, { value: '1161527296' }, { value: '1342177279' }];
+  staminaEl.dispatchEvent = function (evt) { this.dispatch(evt.type, evt); };
+  SE.maximizeBasicStat('select-max-stamina');
+  assert.equal(staminaEl.value, '1161527296', '最大精力最大化限定 3 圈，不选末项无限精力');
+  SE.initializeBasicStat('select-max-stamina');
+  assert.equal(staminaEl.value, '1148846080', '最大精力初始化 1 圈');
+  staminaEl.value = '1342177279';
+  assert.equal(staminaEl.value, '1342177279', '无限精力可手动选取');
+  assert.match(SE._setBasicStatField.toString(), /maximize && typeof spec\.maxValue==='string'/, '最大化优先采用 maxValue 规格');
 
   // 完成度：第一行发现/激活各一行 + 每卡片底部标记区常驻
   assert.equal((html.match(/class="completionism-stat-line"/g) || []).length, 25);
@@ -1051,7 +1072,9 @@ test('BOTW 首页基本数值按行添加最大化/初始化按钮', () => {
     s._elements[id] = el;
   });
   elements['select-max-hearts'].options = [{ value: '12' }, { value: '120' }];
-  elements['select-max-stamina'].options = [{ value: '1148846080' }, { value: '1161527296' }];
+  elements['select-max-stamina'].options = [
+    { value: '1148846080' }, { value: '1161527296' }, { value: '1342177279' }
+  ];
   const changed = [];
   statIds.forEach(id => elements[id].addEventListener('change', () => changed.push(id)));
 
@@ -1078,10 +1101,18 @@ test('BOTW 首页基本数值按行添加最大化/初始化按钮', () => {
   assert.equal(elements['select-max-hearts'].value, '120', '最大心最大化 30 颗心');
   SE.initializeBasicStat('select-max-hearts');
   assert.equal(elements['select-max-hearts'].value, '12', '最大心初始化 3 颗心');
+  // 最大精力：无限精力作为手动可选项，最大化仍限定 3 圈
+  const botwStaminaSelect = html.slice(html.indexOf('<select id="select-max-stamina"'), html.indexOf('</select>', html.indexOf('<select id="select-max-stamina"')));
+  assert.match(botwStaminaSelect, /<option value="1161527296">3 圈<\/option>\s*<option value="1342177279">\*无限<\/option>/, '无限精力位于 3 圈之后作为手动可选项');
+  assert.match(fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.locale.js'), 'utf8'), /\[\s*"\*无限",\s*"\*Infinite"\s*\]/, '无限精力英文文案为 *Infinite');
+  assert.equal(SE._basicStatSpecs['select-max-stamina'].maxValue, '1161527296', '最大精力最大化上限为 3 圈');
+  assert.match(SE._setBasicStatField.toString(), /maximize && typeof spec\.maxValue==='string'/, '最大化优先采用 maxValue 规格');
   SE.maximizeBasicStat('select-max-stamina');
-  assert.equal(elements['select-max-stamina'].value, '1161527296', '最大精力最大化 3 圈');
+  assert.equal(elements['select-max-stamina'].value, '1161527296', '最大精力最大化 3 圈，不选末项无限精力');
   SE.initializeBasicStat('select-max-stamina');
   assert.equal(elements['select-max-stamina'].value, '1148846080', '最大精力初始化 1 圈');
+  elements['select-max-stamina'].value = '1342177279';
+  assert.equal(elements['select-max-stamina'].value, '1342177279', '无限精力可手动选取');
 });
 
 test('BOTW 完成度操作与地图标记弹出右下角提示', () => {
@@ -1133,4 +1164,10 @@ test('BOTW 完成度操作与地图标记弹出右下角提示', () => {
   assert.match(js, /function _showCompletionToast\(message\)\{[\s\S]*?SavegameEditor\.showToast\(message\)/);
   assert.match(js, /function _toastMapPinsAdded\(n, what\)\{[\s\S]*?地图标记数量已达上限/);
   assert.match(css, /#toasts-container\{position:fixed;bottom:10px;right:10px/);
+
+  // 「移除所有地图标记」按钮同步王国之泪的移除标记图标
+  const html = fs.readFileSync(path.join(ROOT, 'zelda-botw/index.html'), 'utf8');
+  assert.match(html, /<button class="small" onclick="clearMapPins\(\)"><img src="assets\/octicons\/octicon_pin_slash\.svg" loading="lazy" class="octicon"[^>]*\/> 移除所有地图标记<\/button>/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'zelda-botw/assets/octicons/octicon_pin_slash.svg')), '图标资源已同步到 BOTW');
+  assert.match(css, /\.octicon\{[^}]*vertical-align:middle[^}]*max-height:24px/);
 });

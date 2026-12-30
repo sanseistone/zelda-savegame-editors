@@ -494,6 +494,10 @@ var BOTW_I18N=(function(){
 "3 wheels"
 ],
 [
+"*无限",
+"*Infinite"
+],
+[
 "难度系数",
 "Scale score"
 ],

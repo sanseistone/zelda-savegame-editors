@@ -1886,7 +1886,8 @@ SavegameEditor={
 		'number-relic-goron':{max:3, min:0},
 		'number-relic-rito':{max:3, min:0},
 		'select-max-hearts':{select:true, initValue:'12'},
-		'select-max-stamina':{select:true}
+		/* 最大化限定 3 圈；末项无限精力仅供手动选择 */
+		'select-max-stamina':{select:true, maxValue:'1161527296'}
 	},
 	_setBasicStatField:function(id, maximize){
 		var spec=this._basicStatSpecs[id];
@@ -1896,6 +1897,8 @@ SavegameEditor={
 		var value;
 		if(!maximize && typeof spec.initValue==='string')
 			value=spec.initValue;
+		else if(maximize && typeof spec.maxValue==='string')
+			value=spec.maxValue;
 		else if(spec.select){
 			if(!field.options || !field.options.length)
 				return;
