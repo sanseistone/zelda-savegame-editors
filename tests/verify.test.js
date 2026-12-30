@@ -1194,3 +1194,157 @@ test('TOTK 存档风险提示弹窗中文文案与按钮风格', () => {
   assert.match(zh, /'I understand':'我明白了'/);
   assert.match(html, /savegame-editor\.js\?version=3/);
 });
+
+test('BOTW 自定义新增功能中英字库完整（英文版不再残留中文）', () => {
+  const dir = path.join(ROOT, 'zelda-botw');
+  const code = fs.readFileSync(path.join(dir, 'zelda-botw.locale.js'), 'utf8');
+  const doc = {
+    readyState: 'loading', title: '', documentElement: { setAttribute() {} }, body: null,
+    addEventListener() {}, getElementById() { return null; }, querySelectorAll() { return []; },
+    createElement() {
+      return {
+        style: {}, setAttribute() {}, addEventListener() {},
+        querySelector() { return { addEventListener() {}, value: 'en' }; },
+        innerHTML: ''
+      };
+    },
+    createTreeWalker() { return { nextNode() { return null; } }; }
+  };
+  const ctx = {
+    window: { addEventListener() {}, localStorage: { getItem() { return null; }, setItem() {} } },
+    document: doc,
+    NodeFilter: { SHOW_TEXT: 4 },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    console: { log() {}, warn() {}, error() {} },
+    CustomEvent: function () {}
+  };
+  ctx.window.document = doc;
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+  ctx.BOTW_I18N.set('en');
+  const t = ctx.BOTW_I18N.t;
+
+  // 首页每行的「最大化 / 初始化」按钮与列表提示等均应译成英文
+  assert.equal(t('最大化'), 'Maximize');
+  assert.equal(t('初始化'), 'Initialize');
+  assert.equal(t('存档槽位 #'), 'Save slot #');
+  assert.equal(t('批量修改特性…（先勾选）'), 'Batch change modifier... (select first)');
+  assert.equal(t(' 件官方不可染色已跳过'), ' non-dyeable armor pieces skipped');
+  // 英文切回中文同样有效
+  ctx.BOTW_I18N.set('zh');
+  assert.equal(ctx.BOTW_I18N.t('Maximize'), '最大化');
+  assert.equal(ctx.BOTW_I18N.t('Initialize'), '初始化');
+  ctx.BOTW_I18N.set('en');
+
+  // 全量扫描：自定义 JS 里所有中文 _() 文案、HTML 静态文本与属性都必须有英文译文
+  const zhRe = /[\u4e00-\u9fff]/;
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.js') &&
+    !/locale|master-var-zh|\.data|icons|locations|durability|hashes|score/.test(f));
+  const missing = new Set();
+  for (const f of files) {
+    let s = fs.readFileSync(path.join(dir, f), 'utf8');
+    s = s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    for (const m of s.matchAll(/_\(\s*(["'])((?:(?!\1|\n).)*)\1\s*\)/g)) {
+      const k = m[2];
+      if (zhRe.test(k) && t(k) === k) missing.add(k);
+    }
+  }
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  for (const m of html.matchAll(/>([^<>]+)</g)) {
+    const k = m[1].trim();
+    if (!zhRe.test(k)) continue;
+    const dec = k.replace(/&ndash;/g, '–');
+    if (t(dec) === dec && t(k) === k) missing.add(k);
+  }
+  for (const m of html.matchAll(/(?:placeholder|title|alt|data-tooltip)="([^"]*)"/g)) {
+    const k = m[1].trim();
+    if (zhRe.test(k) && t(k) === k) missing.add(k);
+  }
+  assert.deepEqual([...missing], [], '以下中文文案缺少英文译词：' + [...missing].join(' | '));
+  // indexCell 标题走词典，不硬编码中文
+  const js = fs.readFileSync(path.join(dir, 'zelda-botw.js'), 'utf8');
+  assert.match(js, /indexCell\.title=_\(['"]存档槽位 #['"]\)\+i/);
+  const locale = fs.readFileSync(path.join(dir, 'zelda-botw.locale.js'), 'utf8');
+  assert.match(locale, /\["最大化","Maximize"\]/);
+  assert.ok(fs.readFileSync(path.join(dir, 'index.html'), 'utf8').includes('zelda-botw.locale.js?v=2026123006'));
+});
+
+test('TOTK 自定义新增字库中英文分开维护且键一一对应', () => {
+  const dir = path.join(ROOT, 'zelda-totk');
+  function loadLocale(file) {
+    const res = {};
+    const ctx = { Locale: { add(lang, obj) { res[lang] = obj; } }, console: { log() {}, warn() {}, error() {} } };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(dir, file), 'utf8'), ctx);
+    return res;
+  }
+  const zhAll = loadLocale('locale/zelda-totk.locale.zh.js');
+  const enAll = loadLocale('locale/zelda-totk.locale.en.js');
+  const zh = zhAll.zh, en = enAll.en;
+  assert.ok(zh && en, 'zh 与 en 各为独立语言对象');
+
+  // 中文字库中的每个键都必须在英文字库中显式存在（不能依赖回退），且英文值不含中文
+  const missingInEn = Object.keys(zh).filter(k => !(k in en));
+  assert.deepEqual(missingInEn, [], '英文字库缺少键：' + missingInEn.slice(0, 20).join(' | '));
+  const cjk = Object.entries(en).filter(([, v]) => /[\u4e00-\u9fff]/.test(v));
+  assert.deepEqual(cjk.map(([k]) => k), [], '英文字库值残留中文');
+
+  // 自定义新增功能关键文案在中英两库中都存在
+  for (const k of ['Maximize', 'Initialize', '%s map pins added', '%s koroks set as found',
+    'Select save slot to edit', 'I understand', 'Link\'s position', 'Maximize durability']) {
+    assert.ok(k in zh, 'zh 含 ' + k);
+    assert.ok(k in en, 'en 含 ' + k);
+  }
+  assert.equal(zh['Maximize'], '最大化');
+  assert.equal(en['Maximize'], 'Maximize');
+  // 缓存版本已提升，确保加载新语言包
+  assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /zelda-totk\.locale\.js\?version=20/);
+  assert.match(fs.readFileSync(path.join(dir, 'zelda-totk.locale.js'), 'utf8'), /\?v=2026123002/);
+});
+
+test('两款编辑器列表页与大师编辑器输入框/下拉框统一为材料列表页尺寸', () => {
+  const botwDir = path.join(ROOT, 'zelda-botw');
+  const totkDir = path.join(ROOT, 'zelda-totk');
+  const botwCss = fs.readFileSync(path.join(botwDir, 'zelda-botw.css'), 'utf8');
+  const totkCss = fs.readFileSync(path.join(totkDir, 'zelda-totk.css'), 'utf8');
+  const botwHtml = fs.readFileSync(path.join(botwDir, 'index.html'), 'utf8');
+  const totkHtml = fs.readFileSync(path.join(totkDir, 'index.html'), 'utf8');
+
+  // 基准：旷野之息材料列表页数量框 = 142.5px 宽（两列网格 291px、列间距 6px）
+  const botwRowRule = botwCss.match(/\.row-items \.columns\.c4,\s*\n\.row-items-header \.columns\.c4\{([^}]*)\}/);
+  assert.ok(botwRowRule, 'BOTW 列表行右侧编辑列固定宽度规则存在');
+  assert.match(botwRowRule[1], /flex:0 0 291px/);
+  assert.match(botwRowRule[1], /width:291px/);
+  // BOTW 未驯服马匹单字段同样落在右列（142.5px），不跨整行拉宽
+  assert.match(botwCss, /\.horse-row-untamed \.horse-untamed-inputs \.row-inputs-cell\{grid-column:2 \/ 3\}/);
+  // BOTW 大师编辑器筛选/搜索/翻页与表格输入框统一 142.5px
+  const botwMaster = botwCss.match(/#tab-master input\[type=text\],\s*\n#tab-master input\[type=number\],\s*\n#tab-master select\{([^}]*)\}/);
+  assert.ok(botwMaster, 'BOTW 大师编辑器控件尺寸规则存在');
+  assert.match(botwMaster[1], /width:142\.5px !important/);
+  assert.match(botwMaster[1], /max-width:142\.5px !important/);
+  // BOTW 批量特性/染色下拉统一尺寸
+  assert.match(botwCss, /#add-item-button \.batch-modifier-select\{[^}]*width:142\.5px;[^}]*min-width:142\.5px;[^}]*max-width:142\.5px/);
+
+  // TOTK 列表行右侧编辑区固定 291px（两列各 142.5px），不再按内容 186/147/129 自适应
+  const totkRow = totkCss.match(/\.row-item-right\{([^}]*)\}/);
+  assert.ok(totkRow, 'TOTK 列表行右侧编辑区规则存在');
+  assert.match(totkRow[1], /flex:0 0 291px/);
+  assert.match(totkRow[1], /width:291px/);
+  assert.doesNotMatch(totkCss, /\.row-item-right\{[^}]*max-width:300px/);
+  assert.doesNotMatch(totkCss, /\.row-item-right\.row-item-right-horses\{[^}]*max-width:430px/);
+  // 单字段行落在右列（与旷野之息材料列表页数量框一致），不再跨满两列 291px
+  assert.match(totkCss, /\.row-item-right>div>\*:only-child\{\s*grid-column:2 \/ 3\s*\}/);
+  // TOTK 大师编辑器（含 inline 400px / 160px 覆盖）统一 142.5px
+  const totkMaster = totkCss.match(/#tab-master input\[type=text\],\s*\n#tab-master input\[type=number\],\s*\n#tab-master select\{([^}]*)\}/);
+  assert.ok(totkMaster, 'TOTK 大师编辑器控件尺寸规则存在');
+  assert.match(totkMaster[1], /width:142\.5px !important/);
+  assert.match(totkMaster[1], /max-width:142\.5px !important/);
+  assert.doesNotMatch(totkHtml, /id="input-custom-filter"[^>]*style="width:400px"/);
+  // TOTK 批量下拉（特性/余料/料理等）统一 142.5px，覆盖原 104–150px 的紧凑尺寸
+  assert.match(totkCss, /\.category-batch-bar select\.batch-select\{[^}]*width:142\.5px;[^}]*min-width:142\.5px;[^}]*max-width:142\.5px/);
+  assert.match(totkCss, /\.category-section>\.text-center select\.batch-select\{[^}]*width:142\.5px;[^}]*font-size:100%/);
+
+  // 资源版本号已提升，确保浏览器加载新样式
+  assert.match(botwHtml, /zelda-botw\.css\?v=2026123013/);
+  assert.match(totkHtml, /zelda-totk\.css\?version=22/);
+});

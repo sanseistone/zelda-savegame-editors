@@ -223,11 +223,11 @@ tr:hover{background-color:#250e0e}
 /* 批量修改特性/染色下拉 */
 .batch-modifier-wrap{flex:0 0 auto;display:inline-block;vertical-align:middle;margin:0}
 #add-item-button .batch-modifier-select{
-	width:auto;
-	min-width:150px;
-	max-width:200px;
-	padding:4px 8px;
-	font-size:13px;
+	width:142.5px;
+	min-width:142.5px;
+	max-width:142.5px;
+	padding:6px 8px;
+	font-size:100%;
 	vertical-align:middle;
 }
 .tiles span{display:block}
@@ -470,6 +470,14 @@ input[type=text].error,input[type=number].error,select.error{
 input[type=text].small,input[type=number].small,select.small{width:70px}
 input[type=text].medium,input[type=number].medium,select.medium{width:130px}
 .full-width{width:100% !important;max-width:100% !important}
+/* 大师编辑器输入框/下拉框尺寸统一对齐材料列表页（142.5px 宽，文本框 34px / 下拉框 36px 高） */
+#tab-master input[type=text],
+#tab-master input[type=number],
+#tab-master select{
+	width:142.5px !important;
+	min-width:0;
+	max-width:142.5px !important;
+}
 optgroup{background-color:black}
 
 #the-editor input[type=text],#the-editor input[type=number],#the-editor select{
@@ -903,6 +911,9 @@ button.no-text.with-icon:before{margin-right:0px}
 .row-inputs-cell{min-width:0}
 .row-inputs-cell.span-2{grid-column:2 / 3}
 .row-inputs input,.row-inputs select{width:100% !important;max-width:100% !important;box-sizing:border-box}
+/* 列表行右侧编辑区固定 291px（两列各 142.5px），窄屏不缩小，与材料列表页输入框尺寸一致 */
+.row-items .columns.c4,
+.row-items-header .columns.c4{flex:0 0 291px;width:291px;max-width:100%}
 .header-inputs{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;font-size:90%;opacity:.85}
 .header-inputs.header-inputs-single span{grid-column:2 / 3}
 .header-inputs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -927,7 +938,7 @@ button.no-text.with-icon:before{margin-right:0px}
 .horse-row.selected{background-color:rgba(224,138,46,.18)}
 .horse-row-untamed{opacity:.82}
 .horse-row-untamed .horse-untamed-inputs{grid-template-columns:1fr 1fr}
-.horse-row-untamed .horse-untamed-inputs .row-inputs-cell{grid-column:1 / 3}
+.horse-row-untamed .horse-untamed-inputs .row-inputs-cell{grid-column:2 / 3}
 .horse-coords-row{margin:10px 0 0}
 /* 马匹页底部工具条：与物品页 #add-item-button 同一套吸底样式 */
 #horse-toolbar{

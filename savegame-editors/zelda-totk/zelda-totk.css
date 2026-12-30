@@ -252,12 +252,15 @@ tr:last-child{border-bottom:none}
 	vertical-align:middle;
 }
 .row-item-right{
-	max-width:300px
+	flex:0 0 291px;
+	width:291px;
+	max-width:100%
 }
-/* 马匹有 11 个字段：编辑框按两列网格排列，适当加宽避免下拉/数字过窄 */
+/* 马匹有 11 个字段：与其它列表一致，右侧编辑区固定 291px（两列各 142.5px） */
 .row-item-right.row-item-right-horses{
-	max-width:430px;
-	flex:0 0 auto;
+	flex:0 0 291px;
+	width:291px;
+	max-width:100%;
 }
 .row-item-right>div{
 	display:grid;
@@ -270,8 +273,9 @@ tr:last-child{border-bottom:none}
 	min-width:0;
 	box-sizing:border-box
 }
+/* 只有单个字段时放在右列（与旷野之息材料列表页数量框一致，宽 142.5px） */
 .row-item-right>div>*:only-child{
-	grid-column:1 / -1
+	grid-column:2 / 3
 }
 .row-item-right input, .row-item-right select{
 	margin-bottom:2px;
@@ -511,6 +515,14 @@ input[type=text].small,input[type=number].small,select.small{width:74px}
 input[type=text].coordinate{width:113px}
 input[type=text].medium,input[type=number].medium,select.medium{width:130px}
 .full-width{width:100% !important;max-width:100% !important}
+/* 大师编辑器输入框/下拉框尺寸统一对齐材料列表页（142.5px 宽，文本框 34px / 下拉框 36px 高） */
+#tab-master input[type=text],
+#tab-master input[type=number],
+#tab-master select{
+	width:142.5px !important;
+	min-width:0;
+	max-width:142.5px !important;
+}
 optgroup{background-color:black}
 
 input[type=text], input[type=number], select{
@@ -1296,16 +1308,18 @@ label.clickable:has(> input[type=radio]:checked){
 	opacity:.45;
 	cursor:default;
 }
-/* 批量特性 / 余料下拉 */
+/* 批量特性 / 余料下拉：与列表输入框统一为 142.5px 宽、36px 高 */
 .category-batch-bar select.batch-select{
-	min-width:150px;
-	max-width:240px;
-	width:auto;
+	width:142.5px;
+	min-width:142.5px;
+	max-width:142.5px;
 	padding:6px 8px;
+	font-size:100%;
 }
 .category-batch-bar select.batch-fuse-select{
-	min-width:180px;
-	max-width:280px;
+	width:142.5px;
+	min-width:142.5px;
+	max-width:142.5px;
 }
 .category-batch-bar select.batch-select:disabled{
 	opacity:.55;
@@ -1364,11 +1378,12 @@ div[id^="container-"]{counter-reset:totk-row-index}
 	white-space:nowrap;
 }
 .category-section>.text-center select.batch-select{
-	flex:0 0 auto;
-	min-width:104px;
-	max-width:150px;
-	padding:4px 7px;
-	font-size:13px;
+	flex:0 0 142.5px;
+	min-width:0;
+	max-width:142.5px;
+	width:142.5px;
+	padding:6px 8px;
+	font-size:100%;
 }
 /* 空列表：工具条只保留手动「添加」与「一键补齐」按钮，其余批量/修改控件一律隐藏 */
 .category-section>.text-center[data-empty="true"] > .btn:not(.btn-manual-add):not(.btn-add-all){

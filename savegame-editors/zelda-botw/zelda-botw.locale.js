@@ -955,6 +955,40 @@ var BOTW_I18N=(function(){
 		["保存","Save"]
 	]);
 
+	/* 自定义新增功能：中文字库 / 英文字库成对补齐（缺一不可）
+	   批量修改、一键补齐、基本数值按钮、列表提示等 */
+	PAIRS=PAIRS.concat([
+		["最大化","Maximize"],
+		["存档槽位 #","Save slot #"],
+		["批量修改特性…（先勾选）","Batch change modifier... (select first)"],
+		["请先勾选要修改的装备","Select the equipment to modify first"],
+		["已批量修改 ","Batch changed "],
+		[" 件装备的特性"," equipment items' modifiers"],
+		["先勾选装备，再选择特性，将批量应用到所有勾选项","Select equipment first, then choose a modifier to apply to all selected items"],
+		["批量修改颜色…（先勾选）","Batch change color... (select first)"],
+		["请先勾选要修改的防具","Select the armor to modify first"],
+		["已染色 ","Dyed "],
+		[" 件官方不可染色已跳过"," non-dyeable armor pieces skipped"],
+		["先勾选防具，再选择颜色；官方不可染色的防具会自动跳过","Select armor first, then choose a color; officially non-dyeable armor is skipped automatically"],
+		["防具补齐完成：新增 ","Armor added: "],
+		[" 件；已拥有跳过 "," items; skipped already owned "],
+		[" 个系列"," series"],
+		["；槽位已满跳过 ","; skipped (inventory full) "],
+		["一键补齐防具失败：","Failed to add all armor: "],
+		["材料补齐完成：新增 ","Materials added: "],
+		[" 种；已拥有跳过 "," types; skipped already owned "],
+		[" 种"," types"],
+		["；物品槽位已满跳过 ","; skipped (inventory full) "],
+		["一键补齐材料失败：","Failed to add all materials: "],
+		["顶级料理补齐完成：新增 ","Top-tier dishes added: "],
+		[" 份；已存在跳过 "," dishes; skipped existing "],
+		[" 份"," dishes"],
+		["一键补齐顶级料理失败：","Failed to add all top-tier dishes: "],
+		["添加物品失败：当前分类（arrows）没有可选物品。","Failed to add item: no available items in category (arrows)."],
+		[" 个），无法继续添加。"," items), cannot add more."],
+		["存档中缺少克洛格进度数据，无法执行此操作","The savegame contains no Korok progress data; this action cannot be performed."]
+	]);
+
 	var _zh2en={}, _en2zh={};
 	for(var i=0; i<PAIRS.length; i++){
 		_zh2en[PAIRS[i][0]]=_zh2en[PAIRS[i][0]] || PAIRS[i][1];

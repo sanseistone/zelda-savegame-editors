@@ -284,7 +284,7 @@ SavegameEditor={
 		   注意：这里不要自带 columns class，row() 会按尺寸参数再包一层 columns 列 */
 		var indexCell=document.createElement('div');
 		indexCell.className='row-index-cell';
-		indexCell.title='存档槽位 #'+i;
+		indexCell.title=_('存档槽位 #')+i;
 		var indexNumber=document.createElement('span');
 		indexNumber.className='row-index';
 		indexCell.appendChild(indexNumber);
