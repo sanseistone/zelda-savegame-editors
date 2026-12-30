@@ -339,6 +339,7 @@ window.addEventListener('load', function(){
 	var divButtons=document.createElement('div');
 	divButtons.className='buttons';
 	var understandButton=document.createElement('button');
+	understandButton.className='btn';
 	understandButton.innerHTML='I understand';
 	understandButton.addEventListener('click',function(){
 		var EXPIRE_DAYS=3;

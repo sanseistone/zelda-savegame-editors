@@ -7,6 +7,10 @@ Locale.add('zh', {
 'Close file':'关闭文件',
 'Save changes':'保存更改',
 
+/* 公共库存档风险提示弹窗（与旷野之息一致） */
+'Use this tool at your own risk. By using it, you are responsible of any data lost.':'本工具使用风险自负。使用即表示你需自行承担任何数据丢失的责任。',
+'I understand':'我明白了',
+
 /* 启动界面 */
 'Savegame Editor for The legend of Zelda: TOTK':'《塞尔达传说：王国之泪》存档编辑器',
 'Savegame Editor – The legend of Zelda: Tears of the Kingdom':'存档编辑器 – 塞尔达传说：王国之泪',

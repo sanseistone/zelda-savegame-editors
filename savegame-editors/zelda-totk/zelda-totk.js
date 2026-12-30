@@ -2756,6 +2756,17 @@ window.addEventListener('DOMContentLoaded', function(){
 	if(typeof MarcDialogs!=='undefined'){
 		var _alert=MarcDialogs.alert, _confirm=MarcDialogs.confirm;
 		var _localizeDialogButtons=function(){
+			/* 公共库生成的存档风险提示弹窗（与旷野之息一致，文案与按钮跟随当前语言） */
+			var warningDialog=document.getElementById('dialog-warning');
+			if(warningDialog){
+				if(warningDialog.firstChild && warningDialog.firstChild.nodeType===3)
+					warningDialog.firstChild.nodeValue=_('Use this tool at your own risk. By using it, you are responsible of any data lost.');
+				var understandButton=warningDialog.querySelector('.buttons button');
+				if(understandButton){
+					understandButton.textContent=_('I understand');
+					understandButton.className='btn';
+				}
+			}
 			var alertDialog=document.getElementById('dialog-quick-alert');
 			if(alertDialog){
 				var alertButton=alertDialog.querySelector('.buttons button');
@@ -2782,6 +2793,8 @@ window.addEventListener('DOMContentLoaded', function(){
 			return result;
 		};
 		document.addEventListener('locale-applied', _localizeDialogButtons, false);
+		/* 公共库在 load 时才创建风险提示弹窗，载入完成后再本地化一次 */
+		window.addEventListener('load', _localizeDialogButtons, false);
 	}
 
 	UI._attachEvents();

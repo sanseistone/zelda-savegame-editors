@@ -1171,3 +1171,26 @@ test('BOTW 完成度操作与地图标记弹出右下角提示', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'zelda-botw/assets/octicons/octicon_pin_slash.svg')), '图标资源已同步到 BOTW');
   assert.match(css, /\.octicon\{[^}]*vertical-align:middle[^}]*max-height:24px/);
 });
+
+test('TOTK 存档风险提示弹窗中文文案与按钮风格', () => {
+  const shared = fs.readFileSync(path.join(ROOT, 'savegame-editor.js'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'zelda-totk/zelda-totk.js'), 'utf8');
+  const zh = fs.readFileSync(path.join(ROOT, 'zelda-totk/locale/zelda-totk.locale.zh.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'zelda-totk/zelda-totk.css'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'zelda-totk/index.html'), 'utf8');
+
+  // 公共库生成的提示按钮带 .btn 类，TOTK 中呈现与其它按钮一致的样式（BOTW 全局 button 样式不受影响）
+  assert.match(shared, /understandButton\.className='btn'/, '提示按钮使用统一的 btn 样式类');
+  assert.match(css, /\.btn\{[^}]*min-width:120px[^}]*padding:6px 12px/);
+  // TOTK 按当前语言本地化风险提示文案与按钮，并在公共库 load 创建弹窗后再次应用
+  const localize = js.slice(js.indexOf('var _localizeDialogButtons=function(){'), js.indexOf('MarcDialogs.alert=function'));
+  assert.match(localize, /getElementById\('dialog-warning'\)/, '定位公共库风险提示弹窗');
+  assert.match(localize, /warningDialog\.firstChild\.nodeValue=_\([^)]*Use this tool at your own risk/);
+  assert.match(localize, /understandButton\.textContent=_\([^)]*I understand/);
+  assert.match(localize, /understandButton\.className='btn'/);
+  assert.match(js, /window\.addEventListener\('load', _localizeDialogButtons/);
+  // 中文文案与旷野之息一致
+  assert.match(zh, /'Use this tool at your own risk\. By using it, you are responsible of any data lost\.':'本工具使用风险自负。使用即表示你需自行承担任何数据丢失的责任。'/);
+  assert.match(zh, /'I understand':'我明白了'/);
+  assert.match(html, /savegame-editor\.js\?version=3/);
+});
