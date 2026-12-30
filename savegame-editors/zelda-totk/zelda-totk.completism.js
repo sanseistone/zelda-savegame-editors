@@ -110,6 +110,18 @@ var Completism={
 	countCompendium:function(){
 		return this._countReverse(CompletismHashes.COMPENDIUM_STATUS, 'Unopened'); //possible values: Unopened,TakePhoto,Buy
 	},
+	/* 仍为玩家自己拍摄（TakePhoto）的图鉴条目数，全部转为官方照片后为 0 */
+	countCompendiumTakePhoto:function(){
+		var offsets=SavegameEditor._getOffsetsByHashes(CompletismHashes.COMPENDIUM_STATUS);
+		var takePhoto=hash('TakePhoto');
+		var count=0;
+		for(var i=0;i<CompletismHashes.COMPENDIUM_STATUS.length;i++){
+			var h=CompletismHashes.COMPENDIUM_STATUS[i];
+			if(typeof offsets[h]==='number' && tempFile.readU32(offsets[h])===takePhoto)
+				count++;
+		}
+		return count;
+	},
 
 
 	_set:function(booleanHashes, limit, valueTrue, onlyWhen){
@@ -163,6 +175,10 @@ var Completism={
 	setTowersAsClear:function(limit){
 		var changes=this._set(CompletismHashes.TOWERS_ACTIVATED, limit);
 		UI.toast(_('%s skyview towers set as activated').replace('%s', changes), 'towers-clear');
+		/* 已激活的鸟望塔必然已被发现：同步置位 IsVisitLocation，确保地图图标点亮并可传送 */
+		var foundChanges=this._set(CompletismHashes.TOWERS_FOUND, limit);
+		if(foundChanges)
+			SavegameEditor.refreshCounterTowersFound();
 		changes+=this._set(CompletismHashes.TOWERS_MAP_REVEALED, limit);
 		SavegameEditor.refreshCounterTowersClear();
 		return changes;
@@ -182,6 +198,10 @@ var Completism={
 	setShrinesAsClear:function(limit){
 		var changes=this._set(CompletismHashes.SHRINES_STATUS, limit, 'Clear'); //possible values: Hidden,Appear,Open,Enter,Clear
 		UI.toast(_('%s shrines set as clear').replace('%s', changes), 'shrines-clear');
+		/* 已通关的神庙必然已被发现：同步置位 IsVisitLocation，确保地图图标点亮并可传送 */
+		var foundChanges=this._set(CompletismHashes.SHRINES_FOUND, limit);
+		if(foundChanges)
+			SavegameEditor.refreshCounterShrinesFound();
 		if(changes)
 			SavegameEditor.addItem('key', 'Obj_DungeonClearSeal', changes);
 		SavegameEditor.refreshCounterShrinesClear();
@@ -196,16 +216,16 @@ var Completism={
 	setLightrootsAsClear:function(limit){
 		var changes=this._set(CompletismHashes.LIGHTROOTS_STATUS, limit, 'Open'); //possible values: Close,Open
 		UI.toast(_('%s lightroots set as activated').replace('%s', changes), 'lightroots-clear');
+		/* 已激活的破魔之根必然已被发现：同步置位 IsVisitLocation，确保地图图标点亮并可传送 */
+		var foundChanges=this._set(CompletismHashes.LIGHTROOTS_FOUND, limit);
+		if(foundChanges)
+			SavegameEditor.refreshCounterLighrootsFound();
 		SavegameEditor.refreshCounterLighrootsClear();
 		return changes;
 	},
 	setKoroksAsFound:function(limit){
-		var currentKorokCount=this.countKoroksHidden();
-		var half=false;
-		if(currentKorokCount<421){
-			limit=421-currentKorokCount;
-			half=true;
-		}
+		/* 原版编辑器曾把首次点击限制为 421 个（half 标记未使用），
+		   与「解锁全部」按钮语义不符；此处解锁全部 800 个 IsAppearKorok 标志 */
 		var changes=this._set(CompletismHashes.KOROKS_HIDDEN, limit);
 		UI.toast(_('%s koroks set as found').replace('%s', changes), 'koroks-found');
 		if(changes)
@@ -370,6 +390,231 @@ var Completism={
 		UI.toast(_('%s pictures unlocked').replace('%s', changes), 'bought-compendium');
 		SavegameEditor.refreshCounterCompendium();
 		return changes;
+	},
+
+	/* 初始化（将完成度标志复位为游戏初始值） */
+	_reset:function(booleanHashes, valueFalse, onlyWhen){
+		if(typeof valueFalse==='string')
+			valueFalse=hash(valueFalse);
+		else if(typeof valueFalse!=='number')
+			valueFalse=0;
+
+		if(typeof onlyWhen==='string')
+			onlyWhen=hash(onlyWhen);
+		else if(typeof onlyWhen!=='number')
+			onlyWhen=null;
+
+		var changes=0;
+		var offsets=SavegameEditor._getOffsetsByHashes(booleanHashes);
+		for(var i=0; i<booleanHashes.length; i++){
+			var offset=offsets[booleanHashes[i]];
+			if(typeof offset!=='number')
+				continue;
+			var val=tempFile.readU32(offset);
+			if(val===valueFalse || (onlyWhen!==null && val!==onlyWhen))
+				continue;
+			tempFile.writeU32(offset, valueFalse);
+			changes++;
+		}
+		return changes;
+	},
+	_removeGuids:function(guids){
+		var toRemove={};
+		var changes=0;
+		for(var i=0; i<guids.length; i++){
+			var guid=typeof guids[i]==='string'? BigInt(guids[i]) : guids[i];
+			if(SavegameEditor._findGuid(guid)){
+				toRemove[String(guid)]=true;
+				changes++;
+			}
+		}
+		if(changes){
+			SavegameEditor.guidsArray=SavegameEditor.guidsArray.filter(function(g){
+				return !toRemove[String(g)];
+			});
+			SavegameEditor._saveGuidsArray();
+		}
+		return changes;
+	},
+	_removeItemQuantity:function(itemId, quantity){
+		if(!quantity || !SavegameEditor.pouches || !SavegameEditor.pouches.key)
+			return;
+		try{
+			var item=SavegameEditor.pouches.key.findItemById(itemId);
+			if(!item)
+				return;
+			var remove=Math.min(item.quantity, quantity);
+			if(remove<=0)
+				return;
+			item.quantity-=remove;
+			if(item.quantity<=0)
+				SavegameEditor._removeItem('key', item);
+			else
+				Pouch.updateItemRow(item);
+		}catch(e){
+			console.error('completism reset item error:', e);
+		}
+	},
+	_toastReset:function(changes){
+		UI.toast(_('%s entries reset').replace('%s', changes), 'completism-reset');
+		return changes;
+	},
+	resetTowersAsFound:function(){
+		var changes=this._reset(CompletismHashes.TOWERS_FOUND);
+		SavegameEditor.refreshCounterTowersFound();
+		return this._toastReset(changes);
+	},
+	resetTowersAsClear:function(){
+		var changes=this._reset(CompletismHashes.TOWERS_ACTIVATED);
+		changes+=this._reset(CompletismHashes.TOWERS_MAP_REVEALED);
+		SavegameEditor.refreshCounterTowersClear();
+		return this._toastReset(changes);
+	},
+	resetShrinesAsFound:function(){
+		var changes=this._reset(CompletismHashes.SHRINES_FOUND);
+		changes+=this._reset(CompletismHashes.SHRINES_STATUS, 'Hidden');
+		SavegameEditor.refreshCounterShrinesFound();
+		SavegameEditor.refreshCounterShrinesClear();
+		return this._toastReset(changes);
+	},
+	resetShrinesAsClear:function(){
+		var changes=this._reset(CompletismHashes.SHRINES_STATUS, 'Open', 'Clear');
+		this._removeItemQuantity('Obj_DungeonClearSeal', changes);
+		SavegameEditor.refreshCounterShrinesClear();
+		return this._toastReset(changes);
+	},
+	resetLightrootsAsFound:function(){
+		var changes=this._reset(CompletismHashes.LIGHTROOTS_FOUND);
+		SavegameEditor.refreshCounterLighrootsFound();
+		return this._toastReset(changes);
+	},
+	resetLightrootsAsClear:function(){
+		var changes=this._reset(CompletismHashes.LIGHTROOTS_STATUS, 'Close');
+		SavegameEditor.refreshCounterLighrootsClear();
+		return this._toastReset(changes);
+	},
+	resetKoroksAsFound:function(){
+		var changes=this._reset(CompletismHashes.KOROKS_HIDDEN);
+		this._removeItemQuantity('Obj_KorokNuts', changes);
+		SavegameEditor.refreshCounterKoroksHidden();
+		return this._toastReset(changes);
+	},
+	resetKoroksAsCarried:function(){
+		var changes=this._reset(CompletismHashes.KOROKS_CARRY, 'NotClear');
+		this._removeItemQuantity('Obj_KorokNuts', changes*2);
+		SavegameEditor.refreshCounterKoroksCarry();
+		return this._toastReset(changes);
+	},
+	resetBubbuls:function(){
+		var changes=this._removeGuids(CompletismHashes.BUBBULS_GUIDS);
+		changes+=this._reset(CompletismHashes.BUBBULS_DEFEATED);
+		this._removeItemQuantity('CaveMasterMedal', changes);
+		if(changes){
+			var counters=[
+				['DefeatedEnemyNum.Enemy_CaveMaster_000', 'UInt', 0],
+				['DefeatedEnemyNum.Enemy_CaveMaster_Middle', 'UInt', 0],
+				['DefeatedEnemyNum.Enemy_CaveMaster_Senior', 'UInt', 0],
+				['NushiShop_MedalComplete', 'Bool', false]
+			];
+			counters.forEach(function(entry){
+				try{
+					var v=new Variable(entry[0], entry[1]);
+					v.value=entry[2];
+					v.save();
+				}catch(e){}
+			});
+		}
+		SavegameEditor.refreshCounterBubbuls();
+		return this._toastReset(changes);
+	},
+	resetLocations:function(){
+		var changes=this._reset(CompletismHashes.LOCATIONS_VISITED);
+		SavegameEditor.refreshCounterLocations();
+		return this._toastReset(changes);
+	},
+	resetLocationCaves:function(){
+		var changes=this._reset(CompletismHashes.LOCATION_CAVES_VISITED);
+		changes+=this._reset(CompletismHashes.LOCATION_CAVES_VISITED2);
+		SavegameEditor.refreshCounterLocationCaves();
+		return this._toastReset(changes);
+	},
+	resetLocationWells:function(){
+		var changes=this._reset(CompletismHashes.LOCATION_WELLS_VISITED);
+		changes+=this._reset(CompletismHashes.LOCATION_WELLS_VISITED2);
+		SavegameEditor.refreshCounterLocationWells();
+		return this._toastReset(changes);
+	},
+	resetLocationChasms:function(){
+		var changes=this._reset(CompletismHashes.LOCATION_CHASMS_VISITED);
+		changes+=this._reset(CompletismHashes.LOCATION_CHASMS_VISITED2);
+		SavegameEditor.refreshCounterLocationChasms();
+		return this._toastReset(changes);
+	},
+	resetBossesHinox:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_HINOXES_DEFEATED);
+		SavegameEditor.refreshCounterBossesHinox();
+		return this._toastReset(changes);
+	},
+	resetBossesTalus:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_TALUSES_DEFEATED);
+		SavegameEditor.refreshCounterBossesTalus();
+		return this._toastReset(changes);
+	},
+	resetBossesMolduga:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_MOLDUGAS_DEFEATED);
+		SavegameEditor.refreshCounterBossesMolduga();
+		return this._toastReset(changes);
+	},
+	resetBossesFlux:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_FLUX_CONSTRUCT_DEFEATED);
+		SavegameEditor.refreshCounterBossesFlux();
+		return this._toastReset(changes);
+	},
+	resetBossesFrox:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_FROXS_DEFEATED);
+		SavegameEditor.refreshCounterBossesFrox();
+		return this._toastReset(changes);
+	},
+	resetBossesGleeok:function(){
+		var changes=this._reset(CompletismHashes.BOSSES_GLEEOKS_DEFEATED);
+		SavegameEditor.refreshCounterBossesGleeok();
+		return this._toastReset(changes);
+	},
+	resetSageWillsAsFound:function(){
+		var changes=this._removeGuids(CompletismHashes.SAGE_WILLS_FOUND);
+		this._removeItemQuantity('Obj_SageWill', changes);
+		SavegameEditor.refreshCounterSageWills();
+		return this._toastReset(changes);
+	},
+	resetOldMapsAsFound:function(){
+		var changes=this._reset(CompletismHashes.TREASURE_MAPS_FOUND);
+		this._removeItemQuantity('Obj_TreasureMap_00', changes);
+		SavegameEditor.refreshCounterOldMaps();
+		return this._toastReset(changes);
+	},
+	resetAddisonAsCompleted:function(){
+		var changes=this._removeGuids(CompletismHashes.ADDISON_COMPLETED);
+		if(changes)
+			this._removeItemQuantity('Obj_SubstituteCloth_56', 1);
+		SavegameEditor.refreshCounterAddison();
+		return this._toastReset(changes);
+	},
+	resetSchematicStonesAsFound:function(){
+		var changes=this._reset(CompletismHashes.SCHEMATICS_STONE_FOUND);
+		this._removeItemQuantity('Obj_AutoBuilderDraft_00', changes);
+		SavegameEditor.refreshCounterSchematicsStone();
+		return this._toastReset(changes);
+	},
+	resetSchematicYigaAsFound:function(){
+		var changes=this._reset(CompletismHashes.SCHEMATICS_YIGA_FOUND);
+		this._removeItemQuantity('Obj_AutoBuilderDraftAssassin_00', changes);
+		SavegameEditor.refreshCounterSchematicsYiga();
+		return this._toastReset(changes);
+	},
+	resetCompendium:function(){
+		var changes=this._reset(CompletismHashes.COMPENDIUM_STATUS, 'Unopened');
+		SavegameEditor.refreshCounterCompendium();
+		return this._toastReset(changes);
 	},
 };
 

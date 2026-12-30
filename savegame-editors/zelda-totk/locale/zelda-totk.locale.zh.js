@@ -31,6 +31,7 @@ Locale.add('zh', {
 'Cancel':'取消',
 'Accept':'接受',
 'Invalid savegame file':'存档文件无效',
+'Unable to save: invalid savegame data':'无法保存：存档数据无效',
 'Show this warning next time':'下次不再显示此提示',
 'Help':'帮助',
 'Import mod variables':'导入 mod 变量',
@@ -200,6 +201,11 @@ Locale.add('zh', {
 'Broken weapons editor':'损坏武器编辑器',
 'Broken times':'损坏次数：',
 'Unlock all':'全部解锁',
+'Maximize':'最大化',
+'Initialize':'初始化',
+'Unlock all (button)':'解锁全部',
+'Remove pins':'取消标记',
+'%s entries reset':'%s 项已初始化',
 'Reset ghost seeds':'重置阴影',
 
 /* 怪物名称 */

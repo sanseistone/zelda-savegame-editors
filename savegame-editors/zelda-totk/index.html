@@ -111,6 +111,13 @@
 			<div><label data-translate="Playtime">Playtime</label></div>
 			<div><span id="span-playtime"></span></div>
 		</div>
+		<div class="row stat-quick-actions-row mb-5">
+			<div class="stat-quick-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStats()" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStats()" data-translate="Initialize">Initialize</button>
+			</div>
+		</div>
 		<div class="row mb-5">
 			<div><label for="number-rupees" data-translate="Rupees">Rupees</label></div>
 			<div class="col-right"><input id="number-rupees" class="full-width" type="text" /></div>
@@ -445,306 +452,135 @@
 		<!-- COMPLETIONISM -->
 		<h3 class="border-red" data-translate="Completionism">Completionism</h3>
 		<div class="mb-10 text-center">
-			<span data-translate="Choose completionism mode">Choose completionism mode</span>:
-			<label class="clickable"><input id="input-radio-completionism-map" type="radio" name="completionism" value="map" /> <span data-translate="Pin to map">Pin to map</span></label>
-			<label class="clickable"><input id="input-radio-completionism-unlock" type="radio" name="completionism" value="unlock" /> <span data-translate="Unlock">Unlock</span></label>
-		</div>
-		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsTowers">
 				<div class="mb-10"><strong data-translate="Skyview Towers">Skyview Towers</strong></div>
-				<div><span data-translate="Found">Found</span>:<br/><span id="span-towers-found-counter"></span></div>
-				<div><span data-translate="Activated">Activated</span>:<br/><span id="span-towers-clear-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsTowers()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setTowersAsFound()" data-translate="Set all as found">Set all as found</button> | 
-						<button onclick="Completism.setTowersAsClear()" data-translate="Set all as activated">Set all as activated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="towers-found" data-pin-row="addPinsTowers:0"><span data-translate="Found">Found</span>:<span id="span-towers-found-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setTowersAsFound()" data-toggle-state="off" onclick="Completism.setTowersAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setTowersAsFound()" data-toggle-state="on" onclick="Completism.resetTowersAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-stat-line" data-counter="towers-clear" data-pin-row="addPinsTowers:1"><span data-translate="Activated">Activated</span>:<span id="span-towers-clear-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setTowersAsClear()" data-toggle-state="off" onclick="Completism.setTowersAsClear()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setTowersAsClear()" data-toggle-state="on" onclick="Completism.resetTowersAsClear()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsTowers" data-toggle-state="off" onclick="SavegameEditor.addPinsTowers()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsTowers" data-toggle-state="on" onclick="SavegameEditor.cancelPinsTowers()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsShrines">
 				<div class="mb-10"><strong data-translate="Shrines">Shrines</strong></div>
-				<div><span data-translate="Found">Found</span>:<br/><span id="span-shrines-found-counter"></span></div>
-				<div><span data-translate="Cleared">Cleared</span>:<br/><span id="span-shrines-clear-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsShrines()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setShrinesAsFound()" data-translate="Set all as found">Set all as found</button> | 
-						<button onclick="Completism.setShrinesAsClear()" data-translate="Set all as cleared">Set all as cleared</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="shrines-found" data-pin-row="addPinsShrines:0"><span data-translate="Found">Found</span>:<span id="span-shrines-found-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setShrinesAsFound()" data-toggle-state="off" onclick="Completism.setShrinesAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setShrinesAsFound()" data-toggle-state="on" onclick="Completism.resetShrinesAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-stat-line" data-counter="shrines-clear" data-pin-row="addPinsShrines:1"><span data-translate="Cleared">Cleared</span>:<span id="span-shrines-clear-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setShrinesAsClear()" data-toggle-state="off" onclick="Completism.setShrinesAsClear()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setShrinesAsClear()" data-toggle-state="on" onclick="Completism.resetShrinesAsClear()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsShrines" data-toggle-state="off" onclick="SavegameEditor.addPinsShrines()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsShrines" data-toggle-state="on" onclick="SavegameEditor.cancelPinsShrines()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsLightroots">
 				<div class="mb-10"><strong data-translate="Lightroots">Lightroots</strong></div>
-				<div><span data-translate="Found">Found</span>:<br/><span id="span-lightroots-found-counter"></span></div>
-				<div><span data-translate="Activated">Activated</span>:<br/><span id="span-lightroots-clear-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsLightroots()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setLightrootsAsFound()" data-translate="Set all as found">Set all as found</button> | 
-						<button onclick="Completism.setLightrootsAsClear()" data-translate="Set all as activated">Set all as activated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="lightroots-found" data-pin-row="addPinsLightroots:0"><span data-translate="Found">Found</span>:<span id="span-lightroots-found-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setLightrootsAsFound()" data-toggle-state="off" onclick="Completism.setLightrootsAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setLightrootsAsFound()" data-toggle-state="on" onclick="Completism.resetLightrootsAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-stat-line" data-counter="lightroots-clear" data-pin-row="addPinsLightroots:1"><span data-translate="Activated">Activated</span>:<span id="span-lightroots-clear-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setLightrootsAsClear()" data-toggle-state="off" onclick="Completism.setLightrootsAsClear()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setLightrootsAsClear()" data-toggle-state="on" onclick="Completism.resetLightrootsAsClear()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsLightroots" data-toggle-state="off" onclick="SavegameEditor.addPinsLightroots()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsLightroots" data-toggle-state="on" onclick="SavegameEditor.cancelPinsLightroots()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsKoroksHidden">
 				<div class="mb-10"><strong data-translate="Koroks">Koroks</strong></div>
-				<div><span id="span-korok-hidden-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsKoroksHidden()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setKoroksAsFound()" data-translate="Set all as found">Set all as found</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="korok-hidden" data-pin-row="addPinsKoroksHidden:0"><span id="span-korok-hidden-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setKoroksAsFound()" data-toggle-state="off" onclick="Completism.setKoroksAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setKoroksAsFound()" data-toggle-state="on" onclick="Completism.resetKoroksAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsKoroksHidden" data-toggle-state="off" onclick="SavegameEditor.addPinsKoroksHidden()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsKoroksHidden" data-toggle-state="on" onclick="SavegameEditor.cancelPinsKoroksHidden()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
-				<div class="mb-10"><strong data-translate="Strayed koroks">Strayed koroks</strong> <small>(&times;2)</small></div>
-				<div><span id="span-korok-carry-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsKoroksCarry()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setKoroksAsCarried()" data-translate="Set all as carried">Set all as carried</button>
-					</div>
-				</div>
+			<div class="container-counter" data-pin-group="addPinsKoroksCarry">
+				<div class="mb-10"><strong data-translate="Strayed koroks">Strayed koroks <small>(×2)</small></strong></div>
+				<div class="completionism-stat-line" data-counter="korok-carry" data-pin-row="addPinsKoroksCarry:0"><span id="span-korok-carry-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setKoroksAsCarried()" data-toggle-state="off" onclick="Completism.setKoroksAsCarried()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setKoroksAsCarried()" data-toggle-state="on" onclick="Completism.resetKoroksAsCarried()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsKoroksCarry" data-toggle-state="off" onclick="SavegameEditor.addPinsKoroksCarry()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsKoroksCarry" data-toggle-state="on" onclick="SavegameEditor.cancelPinsKoroksCarry()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBubbuls">
 				<div class="mb-10"><strong data-translate="Bubbuls">Bubbuls</strong></div>
-				<div><span id="span-bubbuls-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBubbuls()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBubbuls()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="bubbuls" data-pin-row="addPinsBubbuls:0"><span id="span-bubbuls-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBubbuls()" data-toggle-state="off" onclick="Completism.defeatBubbuls()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBubbuls()" data-toggle-state="on" onclick="Completism.resetBubbuls()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBubbuls" data-toggle-state="off" onclick="SavegameEditor.addPinsBubbuls()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBubbuls" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBubbuls()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter large">
+			<div class="container-counter large" data-pin-group="addPinsLocations">
 				<div class="mb-10"><strong data-translate="Locations">Locations</strong></div>
-				<div><span id="span-locations-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsLocations()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.visitLocations()" data-translate="Set all as visited">Set all as visited</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="locations" data-pin-row="addPinsLocations:0"><span id="span-locations-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.visitLocations()" data-toggle-state="off" onclick="Completism.visitLocations()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.visitLocations()" data-toggle-state="on" onclick="Completism.resetLocations()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsLocations" data-toggle-state="off" onclick="SavegameEditor.addPinsLocations()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsLocations" data-toggle-state="on" onclick="SavegameEditor.cancelPinsLocations()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsLocationsCaves">
 				<div class="mb-10"><strong data-translate="Caves">Caves</strong></div>
-				<div><span id="span-location-caves-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsLocationsCaves()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.visitLocationCaves()" data-translate="Set all as visited">Set all as visited</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="location-caves" data-pin-row="addPinsLocationsCaves:0"><span id="span-location-caves-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.visitLocationCaves()" data-toggle-state="off" onclick="Completism.visitLocationCaves()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.visitLocationCaves()" data-toggle-state="on" onclick="Completism.resetLocationCaves()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsLocationsCaves" data-toggle-state="off" onclick="SavegameEditor.addPinsLocationsCaves()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsLocationsCaves" data-toggle-state="on" onclick="SavegameEditor.cancelPinsLocationsCaves()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsLocationsWells">
 				<div class="mb-10"><strong data-translate="Wells">Wells</strong></div>
-				<div><span id="span-location-wells-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsLocationsWells()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.visitLocationWells()" data-translate="Set all as visited">Set all as visited</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="location-wells" data-pin-row="addPinsLocationsWells:0"><span id="span-location-wells-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.visitLocationWells()" data-toggle-state="off" onclick="Completism.visitLocationWells()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.visitLocationWells()" data-toggle-state="on" onclick="Completism.resetLocationWells()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsLocationsWells" data-toggle-state="off" onclick="SavegameEditor.addPinsLocationsWells()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsLocationsWells" data-toggle-state="on" onclick="SavegameEditor.cancelPinsLocationsWells()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsLocationsChasms">
 				<div class="mb-10"><strong data-translate="Chasms">Chasms</strong></div>
-				<div><span id="span-location-chasms-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsLocationsChasms()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.visitLocationChasms()" data-translate="Set all as visited">Set all as visited</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="location-chasms" data-pin-row="addPinsLocationsChasms:0"><span id="span-location-chasms-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.visitLocationChasms()" data-toggle-state="off" onclick="Completism.visitLocationChasms()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.visitLocationChasms()" data-toggle-state="on" onclick="Completism.resetLocationChasms()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsLocationsChasms" data-toggle-state="off" onclick="SavegameEditor.addPinsLocationsChasms()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsLocationsChasms" data-toggle-state="on" onclick="SavegameEditor.cancelPinsLocationsChasms()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesHinox">
 				<div class="mb-10"><strong data-translate="Hinox">Hinox</strong></div>
-				<div><span id="span-boss-hinox-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesHinox()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesHinox()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-hinox" data-pin-row="addPinsBossesHinox:0"><span id="span-boss-hinox-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesHinox()" data-toggle-state="off" onclick="Completism.defeatBossesHinox()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesHinox()" data-toggle-state="on" onclick="Completism.resetBossesHinox()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesHinox" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesHinox()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesHinox" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesHinox()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesTalus">
 				<div class="mb-10"><strong data-translate="Talus">Talus</strong></div>
-				<div><span id="span-boss-talus-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesTalus()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesTalus()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-talus" data-pin-row="addPinsBossesTalus:0"><span id="span-boss-talus-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesTalus()" data-toggle-state="off" onclick="Completism.defeatBossesTalus()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesTalus()" data-toggle-state="on" onclick="Completism.resetBossesTalus()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesTalus" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesTalus()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesTalus" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesTalus()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesMolduga">
 				<div class="mb-10"><strong data-translate="Molduga">Molduga</strong></div>
-				<div><span id="span-boss-molduga-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesMolduga()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesMolduga()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-molduga" data-pin-row="addPinsBossesMolduga:0"><span id="span-boss-molduga-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesMolduga()" data-toggle-state="off" onclick="Completism.defeatBossesMolduga()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesMolduga()" data-toggle-state="on" onclick="Completism.resetBossesMolduga()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesMolduga" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesMolduga()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesMolduga" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesMolduga()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesFlux">
 				<div class="mb-10"><strong data-translate="Flux Construct">Flux Construct</strong></div>
-				<div><span id="span-boss-flux-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesFlux()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesFlux()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-flux" data-pin-row="addPinsBossesFlux:0"><span id="span-boss-flux-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesFlux()" data-toggle-state="off" onclick="Completism.defeatBossesFlux()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesFlux()" data-toggle-state="on" onclick="Completism.resetBossesFlux()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesFlux" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesFlux()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesFlux" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesFlux()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesFrox">
 				<div class="mb-10"><strong data-translate="Frox">Frox</strong></div>
-				<div><span id="span-boss-frox-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesFrox()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesFrox()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-frox" data-pin-row="addPinsBossesFrox:0"><span id="span-boss-frox-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesFrox()" data-toggle-state="off" onclick="Completism.defeatBossesFrox()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesFrox()" data-toggle-state="on" onclick="Completism.resetBossesFrox()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesFrox" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesFrox()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesFrox" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesFrox()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsBossesGleeok">
 				<div class="mb-10"><strong data-translate="Gleeok">Gleeok</strong></div>
-				<div><span id="span-boss-gleeok-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsBossesGleeok()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.defeatBossesGleeok()" data-translate="Set all as defeated">Set all as defeated</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="boss-gleeok" data-pin-row="addPinsBossesGleeok:0"><span id="span-boss-gleeok-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.defeatBossesGleeok()" data-toggle-state="off" onclick="Completism.defeatBossesGleeok()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.defeatBossesGleeok()" data-toggle-state="on" onclick="Completism.resetBossesGleeok()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsBossesGleeok" data-toggle-state="off" onclick="SavegameEditor.addPinsBossesGleeok()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsBossesGleeok" data-toggle-state="on" onclick="SavegameEditor.cancelPinsBossesGleeok()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsSageWills">
 				<div class="mb-10"><strong data-translate="Sage's Wills">Sage's Wills</strong></div>
-				<div><span id="span-sage-wills-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsSageWills()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setSageWillsAsFound()" data-translate="Set all as found">Set all as found</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="sage-wills" data-pin-row="addPinsSageWills:0"><span id="span-sage-wills-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setSageWillsAsFound()" data-toggle-state="off" onclick="Completism.setSageWillsAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setSageWillsAsFound()" data-toggle-state="on" onclick="Completism.resetSageWillsAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsSageWills" data-toggle-state="off" onclick="SavegameEditor.addPinsSageWills()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsSageWills" data-toggle-state="on" onclick="SavegameEditor.cancelPinsSageWills()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsOldMaps">
 				<div class="mb-10"><strong data-translate="Old maps">Old maps</strong></div>
-				<div><span id="span-old-maps-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsOldMaps()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setOldMapsAsFound()" data-translate="Set all as found">Set all as found</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="old-maps" data-pin-row="addPinsOldMaps:0"><span id="span-old-maps-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setOldMapsAsFound()" data-toggle-state="off" onclick="Completism.setOldMapsAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setOldMapsAsFound()" data-toggle-state="on" onclick="Completism.resetOldMapsAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsOldMaps" data-toggle-state="off" onclick="SavegameEditor.addPinsOldMaps()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsOldMaps" data-toggle-state="on" onclick="SavegameEditor.cancelPinsOldMaps()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsAddison">
 				<div class="mb-10"><strong data-translate="Addison signposts">Addison signposts</strong></div>
-				<div><span id="span-addison-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsAddison()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setAddisonAsCompleted()" data-translate="Set all as cleared">Set all as cleared</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="addison" data-pin-row="addPinsAddison:0"><span id="span-addison-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setAddisonAsCompleted()" data-toggle-state="off" onclick="Completism.setAddisonAsCompleted()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setAddisonAsCompleted()" data-toggle-state="on" onclick="Completism.resetAddisonAsCompleted()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsAddison" data-toggle-state="off" onclick="SavegameEditor.addPinsAddison()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsAddison" data-toggle-state="on" onclick="SavegameEditor.cancelPinsAddison()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsSchematicsStone">
 				<div class="mb-10"><strong data-translate="Schema stones">Schema stones</strong></div>
-				<div><span id="span-schematics-stone-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsSchematicsStone()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setSchematicStonesAsFound()" data-translate="Set all as found">Set all as found</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="schematics-stone" data-pin-row="addPinsSchematicsStone:0"><span id="span-schematics-stone-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setSchematicStonesAsFound()" data-toggle-state="off" onclick="Completism.setSchematicStonesAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setSchematicStonesAsFound()" data-toggle-state="on" onclick="Completism.resetSchematicStonesAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsSchematicsStone" data-toggle-state="off" onclick="SavegameEditor.addPinsSchematicsStone()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsSchematicsStone" data-toggle-state="on" onclick="SavegameEditor.cancelPinsSchematicsStone()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
-			<div class="container-counter">
+			<div class="container-counter" data-pin-group="addPinsSchematicsYiga">
 				<div class="mb-10"><strong data-translate="Yiga schematics">Yiga schematics</strong></div>
-				<div><span id="span-schematics-yiga-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-map">
-						<button onclick="SavegameEditor.addPinsSchematicsYiga()" data-translate="Pin missing to map">Pin missing to map</button>
-					</div>
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setSchematicYigaAsFound()" data-translate="Set all as found">Set all as found</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="schematics-yiga" data-pin-row="addPinsSchematicsYiga:0"><span id="span-schematics-yiga-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setSchematicYigaAsFound()" data-toggle-state="off" onclick="Completism.setSchematicYigaAsFound()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setSchematicYigaAsFound()" data-toggle-state="on" onclick="Completism.resetSchematicYigaAsFound()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button data-toggle-group="addPinsSchematicsYiga" data-toggle-state="off" onclick="SavegameEditor.addPinsSchematicsYiga()" data-translate="Pin to map">Pin to map</button><button class="is-complete" data-toggle-group="addPinsSchematicsYiga" data-toggle-state="on" onclick="SavegameEditor.cancelPinsSchematicsYiga()" data-translate="Remove pins">Remove pins</button></div>
 			</div>
 		</div>
-
 		<div class="mb-10 text-center">
 			<div class="container-counter">
 				<div class="mb-10"><strong data-translate="Hyrule Compendium">Hyrule Compendium</strong></div>
-				<div><span id="span-compendium-counter"></span></div>
-				<div class="completionism-actions">
-					<div class="completionism-actions-unlock">
-						<button onclick="Completism.setCompendiumAsStockCurrentOnly()" data-translate="Set current to stock">Set current to stock</button> | 
-						<button onclick="Completism.setCompendiumAsBought()" data-translate="Unlock missing">Unlock missing</button>
-					</div>
-				</div>
+				<div class="completionism-stat-line" data-counter="compendium"><span id="span-compendium-counter"></span><span class="completionism-row-actions"><button onclick="Completism.setCompendiumAsStockCurrentOnly()" data-translate="Set current to stock">Set current to stock</button><button data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="off" onclick="Completism.setCompendiumAsBought()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="on" onclick="Completism.resetCompendium()" data-translate="Initialize">Initialize</button></span></div>
 			</div>
 		</div>
-
 
 		<!-- AUTOBUILDER -->
 		<h3 class="border-grey" data-translate="Autobuilder">Autobuilder</h3>

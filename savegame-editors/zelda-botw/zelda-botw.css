@@ -47,6 +47,20 @@ tr:hover{background-color:#250e0e}
 .columns.c12,.columns.twelve{width:99%}
 /* 首页「基本数值」行间距，与王国之泪编辑器一致 */
 .mb-5{margin-bottom:5px}
+/* 首页「地图标记」计数卡，参照王国之泪编辑器 */
+.container-counter{
+	border:2px solid #313c34;
+	border-radius:6px;
+	display:inline-block;
+	text-align:center;
+	min-width:220px;
+	padding:8px;
+	background-color:rgba(0,0,0,.35);
+}
+.container-counter.clickable{
+	border-color:#b99f65;
+	background-color:rgba(0,0,0,.5);
+}
 
 /* grid box */
 .row-items{
@@ -961,4 +975,87 @@ button.no-text.with-icon:before{margin-right:0px}
 	font-weight:normal;
 	color:#8a8f98;
 	word-break:break-all;
+}
+
+/* 地图标记编辑器弹窗（参考王国之泪的逐项列表形式） */
+.modal::backdrop{
+	background-color:rgba(0,0,0,.6);
+}
+.modal{
+	background-color:white;
+	padding:16px;
+	border-radius:3px;
+	min-width:320px;
+	box-sizing:border-box;
+	border:0;
+	color:#333;
+}
+.modal[open]{display:block}
+.modal:not([open]){display:none}
+.modal-header{
+	color:#d3af61;
+	font-size:120%;
+	font-weight:bold;
+	margin-bottom:8px;
+}
+.modal-footer{
+	margin-top:8px;
+	text-align:right;
+}
+.modal-footer>div{
+	display:inline-block;
+	vertical-align:middle;
+}
+.modal-footer>div+div{
+	margin-left:12px;
+}
+.hide{display:none}
+#modal-map-pins-editor{
+	width:780px;
+	min-width:0;
+	max-width:92vw;
+}
+#modal-map-pins-editor-body{
+	max-height:calc(100vh - 200px);
+	overflow-y:auto;
+	overflow-x:hidden;
+	padding:4px 8px 4px 0;
+}
+#modal-map-pins-editor-body .map-pin-editor-row{
+	display:flex;
+	align-items:center;
+	gap:8px;
+	min-width:0;
+	margin-bottom:4px;
+	line-height:1.8;
+}
+#modal-map-pins-editor-body .map-pin-editor-label{
+	flex:0 0 165px;
+	min-width:165px;
+}
+#modal-map-pins-editor-body .map-pin-editor-row select{
+	flex:0 1 260px;
+	width:260px;
+	min-width:0;
+	max-width:100%;
+	margin-left:4px;
+	padding:4px 6px;
+}
+#modal-map-pins-editor-body .map-pin-editor-pos{
+	display:flex;
+	flex:1 1 auto;
+	min-width:0;
+	gap:6px;
+	margin-left:4px;
+}
+#modal-map-pins-editor-body .map-pin-editor-pos input[type=text],
+#modal-map-pins-editor-body .map-pin-editor-pos input[type=number]{
+	flex:1 1 0;
+	width:auto;
+	min-width:0;
+	max-width:none;
+	padding:4px 6px;
+}
+#modal-map-pins-editor-body .changed{
+	background-color:#ffffdf !important;
 }

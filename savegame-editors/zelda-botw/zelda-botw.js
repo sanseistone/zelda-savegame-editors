@@ -359,16 +359,16 @@ SavegameEditor={
 		/* 管理按钮放在物品图标上方 */
 		r.children[2].insertBefore(actions, r.children[2].firstChild);
 
-		/* 英雄技能：在技能名称后提供升级/降级按钮 */
-		this._syncChampionSkillButton(i, itemNameId);
+		/* 英雄技能：在技能名称后提供升级/降级按钮（行尚未挂载，直接传入名称列） */
+		this._syncChampionSkillButton(i, itemNameId, span.parentElement);
 		return r;
 	},
 	/* 按当前物品刷新行内英雄技能升级/降级按钮（会显示在下拉选择框后面） */
-	_syncChampionSkillButton:function(i, nameId){
+	_syncChampionSkillButton:function(i, nameId, columnEl){
 		var nameEl=document.getElementById('item-name'+i);
-		if(!nameEl || !nameEl.parentElement)
+		var column=columnEl || (nameEl && nameEl.parentElement);
+		if(!column)
 			return;
-		var column=nameEl.parentElement;
 		var oldButton=column.querySelector('.row-upgrade-skill');
 		if(oldButton)
 			column.removeChild(oldButton);
@@ -1026,9 +1026,47 @@ SavegameEditor={
 			}
 		});
 
+		/* 地图下拉选项文案随中/英语言切换，value 始终保持存档中的原始英文标识 */
+		this._refreshMapOptionLabels();
+
 		/* 马匹名称卡的品种名随语言数据包刷新 */
 		if(typeof this.refreshAllHorseIdentity==='function')
 			this.refreshAllHorseIdentity();
+	},
+
+	/* 地图下拉文案本地化：仅中文模式翻译显示名，不影响写入存档的原始 value */
+	_mapOptionLabel:function(value){
+		if(typeof BOTW_I18N==='undefined' || BOTW_I18N.get()!=='zh')
+			return value;
+		var labels={
+			'?':'未知',
+			'MainField':'主地图',
+			'MainFieldDungeon':'主地图神庙',
+			'RemainsElectric':'雷之神兽',
+			'RemainsFire':'火之神兽',
+			'RemainsWater':'水之神兽',
+			'RemainsWind':'风之神兽'
+		};
+		if(labels[value])
+			return labels[value];
+		if(/^[A-J]-[1-8]$/.test(value))
+			return value+' 区块';
+		var dungeon=/^Dungeon(\d{3})$/.exec(value);
+		if(dungeon)
+			return '神庙 '+dungeon[1];
+		return value;
+	},
+	_refreshMapOptionLabels:function(){
+		['pos-maptype','pos-map'].forEach(function(id){
+			var sel=document.getElementById('select-'+id);
+			if(!sel)
+				return;
+			for(var i=0;i<sel.children.length;i++){
+				var opt=sel.children[i];
+				var unknown=/^\* .* \*$/.test(opt.textContent);
+				opt.textContent=(unknown?'* ':'')+SavegameEditor._mapOptionLabel(opt.value)+(unknown?' *':'');
+			}
+		});
 	},
 
 	/* 六种箭矢各只允许一个物品槽，返回第一个尚未拥有的种类 */
@@ -1340,6 +1378,7 @@ SavegameEditor={
 		if(this.selectItem.value!==itemNameId)
 			this._addTemporaryItemOption(itemNameId);
 		this.filterItems(this._getItemCategory(itemNameId));
+		this._updateUniqueOptionStates(i);
 		document.getElementById('item-name'+i).innerHTML='';
 		document.getElementById('item-name'+i).parentElement.appendChild(this.selectItem);
 		this.selectItem.focus();
@@ -1348,7 +1387,8 @@ SavegameEditor={
 		this._syncChampionSkillButton(i, itemNameId);
 	},
 	editItem2:function(i,nameId){
-		var oldCat=this._getItemCategory(this._loadItemName(i));
+		var oldNameId=this._loadItemName(i);
+		var oldCat=this._getItemCategory(oldNameId);
 		var newCat=this._getItemCategory(nameId);
 		var rebuildArrowList=(oldCat!==newCat && (oldCat==='arrows' || newCat==='arrows'));
 
@@ -1360,6 +1400,9 @@ SavegameEditor={
 			(row.previousElementSibling || row).scrollIntoView({block:'start', behavior:'smooth'});
 		}
 		this._writeItemName(i, nameId);
+		/* 原鞍/韁被改成其他物品：同步更新马匹列表中的已选鞍/韁（换成新马具或清空） */
+		if(this._isHorseTackId(oldNameId) && oldNameId!==nameId)
+			this._replaceHorseTackRefs(oldNameId, this._isHorseTackId(nameId)? nameId : '');
 		this._setItemNameText(document.getElementById('item-name'+i), nameId);
 		BOTW_Icons.setIcon(document.getElementById('icon'+i), nameId);
 		if(document.getElementById('number-item'+i))
@@ -1388,7 +1431,7 @@ SavegameEditor={
 		var button=document.createElement('button');
 		button.type='button';
 		button.className='row-upgrade-skill';
-		button.innerText=isPlus? _('降级') : _('升级');
+		button.textContent=isPlus? _('降级') : _('升级');
 		button.addEventListener('click', function(){
 			SavegameEditor.toggleChampionSkill(i);
 		}, false);
@@ -1778,17 +1821,23 @@ SavegameEditor={
 	},
 	/* 某件鞍/韁被删除后：清空 5 个马槽中对它的选择（缓冲字段+下拉），返回清空的槽位数 */
 	_clearHorseRefsToTack:function(tackId){
-		var cleared=0;
+		return this._replaceHorseTackRefs(tackId, '');
+	},
+	/* 把 5 个马槽中对旧鞍/韁的选择替换为新鞍/韁（类型不符或为空即清空），同步缓冲字段与下拉 */
+	_replaceHorseTackRefs:function(oldTackId, newTackId){
+		var changed=0;
+		var patterns={HORSE_SADDLES:/^GameRomHorseSaddle_/, HORSE_REINS:/^GameRomHorseReins_/};
 		for(var s=0;s<5;s++){
 			[['HORSE_SADDLES','saddles'],['HORSE_REINS','reins']].forEach(function(m){
-				if(SavegameEditor._readString64(SavegameEditor.Offsets[m[0]], s)===tackId){
-					SavegameEditor._writeString64(SavegameEditor.Offsets[m[0]], '', s);
-					setValue('horse'+s+'-'+m[1], '');
-					cleared++;
+				if(SavegameEditor._readString64(SavegameEditor.Offsets[m[0]], s)===oldTackId){
+					var replacement=(newTackId && patterns[m[0]].test(newTackId))? newTackId : '';
+					SavegameEditor._writeString64(SavegameEditor.Offsets[m[0]], replacement, s);
+					setValue('horse'+s+'-'+m[1], replacement);
+					changed++;
 				}
 			});
 		}
-		return cleared;
+		return changed;
 	},
 
 	_arrayToSelectOpts:function(arr){
@@ -1856,9 +1905,9 @@ SavegameEditor={
 		select(
 			'pos-maptype',
 			[
-				'?',
-				{value:'MainField',name:'MainField'},
-				{value:'MainFieldDungeon',name:'MainFieldDungeon'}
+				{value:'?',name:this._mapOptionLabel('?')},
+				{value:'MainField',name:this._mapOptionLabel('MainField')},
+				{value:'MainFieldDungeon',name:this._mapOptionLabel('MainFieldDungeon')}
 			],
 			function(){
 				if(this.value==='MainField'){
@@ -1870,11 +1919,11 @@ SavegameEditor={
 			}
 		);
 
-		var maps=['?'];
+		var maps=[{value:'?',name:this._mapOptionLabel('?')}];
 		for(var i=0; i<10; i++){
 			for(var j=0; j<8; j++){
 				var map=(String.fromCharCode(65+i))+'-'+(j+1);
-				maps.push({value:map,name:map});
+				maps.push({value:map,name:this._mapOptionLabel(map)});
 			}
 		}
 		for(var i=0; i<120; i++){
@@ -1884,12 +1933,12 @@ SavegameEditor={
 			if(i<10)
 				map+='0';
 			map+=i;
-			maps.push({value:map,name:map});
+			maps.push({value:map,name:this._mapOptionLabel(map)});
 		}
-		maps.push({value:'RemainsElectric',name:'RemainsElectric'});
-		maps.push({value:'RemainsFire',name:'RemainsFire'});
-		maps.push({value:'RemainsWater',name:'RemainsWater'});
-		maps.push({value:'RemainsWind',name:'RemainsWind'});
+		maps.push({value:'RemainsElectric',name:this._mapOptionLabel('RemainsElectric')});
+		maps.push({value:'RemainsFire',name:this._mapOptionLabel('RemainsFire')});
+		maps.push({value:'RemainsWater',name:this._mapOptionLabel('RemainsWater')});
+		maps.push({value:'RemainsWind',name:this._mapOptionLabel('RemainsWind')});
 		select('pos-map', maps, function(){
 			if(/^.-\d$/.test(this.value)){
 				setValue('pos-maptype','MainField');
@@ -1982,9 +2031,9 @@ SavegameEditor={
 		var map=this._readString(this.Offsets.MAP);
 		var mapType=this._readString(this.Offsets.MAPTYPE);
 		getField('pos-map').children[0].value=map;
-		getField('pos-map').children[0].textContent='* '+map+' *';
+		getField('pos-map').children[0].textContent='* '+this._mapOptionLabel(map)+' *';
 		getField('pos-maptype').children[0].value=mapType;
-		getField('pos-maptype').children[0].textContent='* '+mapType+' *';
+		getField('pos-maptype').children[0].textContent='* '+this._mapOptionLabel(mapType)+' *';
 		setValue('pos-map',map)
 		setValue('pos-maptype',mapType)
 
@@ -2398,21 +2447,34 @@ SavegameEditor={
 		else
 			this.showToast(_('所选物品没有数量可修改'));
 	},
-	/* 重要物品唯一性：英雄技能整组、其它不可叠加的重要物品，已存在时视为冲突 */
-	_isKeyItemConflict:function(itemId){
+	/* 重要物品唯一性：英雄技能整组、其它不可叠加的重要物品，已存在时视为冲突
+	   skipItemIndex 用于编辑某一行时排除自身，避免当前物品被自己的排他规则禁用 */
+	_isKeyItemConflict:function(itemId, skipItemIndex){
 		var championSkill=this._getChampionSkill(itemId);
 		if(championSkill)
-			return this._existsChampionSkill(championSkill);
+			return this._existsChampionSkill(championSkill, skipItemIndex);
 		if(!this._isUniqueKeyItem(itemId))
 			return false;
-		return this._existsKeyItem(itemId);
+		return this._existsKeyItem(itemId, skipItemIndex);
+	},
+	/* 刷新行内物品选择下拉的禁用状态：已添加的唯一重要物品与同组英雄技能不可再选 */
+	_updateUniqueOptionStates:function(skipItemIndex){
+		if(!this.selectItem || !this.selectItem.categories)
+			return;
+		var group=this.selectItem.categories.other;
+		if(!group || !group.children)
+			return;
+		for(var i=0; i<group.children.length; i++){
+			var opt=group.children[i];
+			opt.disabled=!!this._isKeyItemConflict(opt.value, skipItemIndex);
+		}
 	},
 	/* 是否为唯一（不可重复添加）的重要物品 */
 	_isUniqueKeyItem:function(itemId){
 		return this._getItemCategory(itemId)==='other' && BOTW_STACKABLE_KEY_ITEMS.indexOf(itemId)===-1;
 	},
 	/* 该重要物品是否已存在于列表中 */
-	_existsKeyItem:function(itemId){
+	_existsKeyItem:function(itemId, skipItemIndex){
 		var container=document.getElementById('container-other');
 		if(!container)
 			return false;
@@ -2422,6 +2484,8 @@ SavegameEditor={
 			if(!nameEl)
 				continue;
 			var itemIndex=parseInt(nameEl.id.replace('item-name',''));
+			if(typeof skipItemIndex==='number' && itemIndex===skipItemIndex)
+				continue;
 			if(this._loadItemName(itemIndex)===itemId)
 				return true;
 		}
@@ -2971,7 +3035,7 @@ function countCompendiumEntries(){
 function _setSpanText(id, text){
 	var elem=document.getElementById(id);
 	if(elem)
-		elem.innerText=text;
+		elem.textContent=text;
 }
 /* 刷新首页「完成度」与「履历」中的进度数值 */
 function updateCompletionCounts(){
@@ -3009,60 +3073,90 @@ function clearBooleans(hashTable){
 	}
 	return count;
 }
+/* 清除某一完成度分类在地图上添加的图钉：按图标类型 + 坐标匹配，避免误删手动放置的标记 */
+function clearCategoryMapPins(hashTable, icon){
+	if(!BOTW_Data.COORDS || typeof SavegameEditor.Offsets.MapApp_MapIconNo!=='number' || typeof SavegameEditor.Offsets.MapApp_MapIconPos!=='number')
+		return 0;
+	var coords=[];
+	for(var h=0; h<hashTable.length; h++){
+		var l=BOTW_Data.COORDS[hashTable[h]];
+		if(l)
+			coords.push(l);
+	}
+	if(!coords.length)
+		return 0;
+
+	/* 每个图钉占 1 个图标槽（8 字节）与 3 个坐标槽（3×8=24 字节） */
+	var cleared=0;
+	var iconBase=SavegameEditor.Offsets.MapApp_MapIconNo-4;
+	var posBase=SavegameEditor.Offsets.MapApp_MapIconPos-4;
+	for(var i=0;; i++){
+		var iconOffset=iconBase+8*i;
+		if(tempFile.readU32(iconOffset)!==SavegameEditor.Headers.MapApp_MapIconNo)
+			break;
+		var posOffset=posBase+24*i;
+		if(tempFile.readU32(iconOffset+4)!==icon || tempFile.readU32(posOffset)!==SavegameEditor.Headers.MapApp_MapIconPos)
+			continue;
+		var x=tempFile.readF32(posOffset+4);
+		var y=tempFile.readF32(posOffset+12);
+		var z=tempFile.readF32(posOffset+20);
+		for(var c=0; c<coords.length; c++){
+			var pt=coords[c];
+			if(Math.abs(x-pt[0])<0.01 && Math.abs(y-pt[1])<0.01 && Math.abs(z-pt[2])<0.01){
+				tempFile.writeU32(iconOffset+4, 0xffffffff);
+				tempFile.writeF32(posOffset+4, -100000);
+				tempFile.writeF32(posOffset+12, 0);
+				tempFile.writeF32(posOffset+20, 0);
+				cleared++;
+				break;
+			}
+		}
+	}
+	if(cleared)
+		loadMapPins();
+	return cleared;
+}
+/* 首页完成度按钮统一静默修改：不弹确认框与结果提示，修改直接写入内存存档并刷新计数 */
 /* 清除克洛格的果实进度：果实数量、克洛格标记一起归零 */
 function clearKoroks(){
-	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
-		var cleared=clearBooleans(BOTW_Data.KOROKS);
-		var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
-		if(typeof offset==='number')
-			tempFile.writeU32(offset+4, 0);
-		setValue('koroks', 0);
-		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个克洛格的果实'));
-		updateCompletionCounts();
-	});
+	clearBooleans(BOTW_Data.KOROKS);
+	clearCategoryMapPins(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
+	var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
+	if(typeof offset==='number')
+		tempFile.writeU32(offset+4, 0);
+	setValue('koroks', 0);
+	updateCompletionCounts();
 }
-/* 清除讨伐记录：标记与计数器一起归零 */
-function _clearDefeated(hashTable, counterId, label){
-	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
-		var cleared=clearBooleans(hashTable);
-		setValue(counterId, 0);
-		MarcDialogs.alert(_('已清除 ')+cleared+_(label));
-		updateCompletionCounts();
-	});
+/* 清除讨伐记录：标记、计数器与地图图钉一起归零 */
+function _clearDefeated(hashTable, counterId, icon){
+	clearBooleans(hashTable);
+	clearCategoryMapPins(hashTable, icon);
+	setValue(counterId, 0);
+	updateCompletionCounts();
 }
 function clearDefeatedHinox(){
-	_clearDefeated(BOTW_Data.DEFEATED_HINOX, 'defeated-hinox', ' 只西诺克斯');
+	_clearDefeated(BOTW_Data.DEFEATED_HINOX, 'defeated-hinox', SavegameEditor.Constants.ICON_TYPES.SKULL);
 }
 function clearDefeatedTalus(){
-	_clearDefeated(BOTW_Data.DEFEATED_TALUS, 'defeated-talus', ' 只岩石巨人');
+	_clearDefeated(BOTW_Data.DEFEATED_TALUS, 'defeated-talus', SavegameEditor.Constants.ICON_TYPES.SHIELD);
 }
 function clearDefeatedMolduga(){
-	_clearDefeated(BOTW_Data.DEFEATED_MOLDUGA, 'defeated-molduga', ' 只莫尔德拉吉克');
+	_clearDefeated(BOTW_Data.DEFEATED_MOLDUGA, 'defeated-molduga', SavegameEditor.Constants.ICON_TYPES.CHEST);
 }
-/* 清除已探索地点 */
+/* 清除已探索地点及对应的地图图钉 */
 function clearLocations(){
-	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
-		var cleared=clearBooleans(BOTW_Data.LOCATIONS);
-		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个已探索地点'));
-		updateCompletionCounts();
-	});
+	clearBooleans(BOTW_Data.LOCATIONS);
+	clearCategoryMapPins(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	updateCompletionCounts();
 }
 /* 清除海拉鲁图鉴：所有条目写入 0 表示未登记 */
 function clearCompendium(){
-	MarcDialogs.confirm(_('确定清除这项进度吗？'), function(){
-		var cleared=0;
-		for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
-			var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
-			if(typeof offset!=='number')
-				continue;
-			if(tempFile.readU32(offset+4)!==0){
-				tempFile.writeU32(offset+4, 0);
-				cleared++;
-			}
-		}
-		MarcDialogs.alert(_('已清除 ')+cleared+_(' 个图鉴条目'));
-		updateCompletionCounts();
-	});
+	for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
+		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
+		if(typeof offset==='number')
+			tempFile.writeU32(offset+4, 0);
+	}
+	updateCompletionCounts();
 }
 
 function unlockKoroks(){
@@ -3081,62 +3175,55 @@ function unlockKoroks(){
 			break;
 		}
 	}
-	MarcDialogs.alert(_('已添加 ')+unlockedKoroks+_(' 个克洛格的果实'));
 	updateCompletionCounts();
 }
 
 function defeatAllHinox(){
-	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_HINOX,'defeated-hinox');
-	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只西诺克斯'));
+	setBooleans(BOTW_Data.DEFEATED_HINOX,'defeated-hinox');
 	updateCompletionCounts();
 }
 function defeatAllTalus(){
-	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_TALUS,'defeated-talus');
-	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只岩石巨人'));
+	setBooleans(BOTW_Data.DEFEATED_TALUS,'defeated-talus');
 	updateCompletionCounts();
 }
 function defeatAllMolduga(){
-	var unlockedKoroks=setBooleans(BOTW_Data.DEFEATED_MOLDUGA,'defeated-molduga');
-	MarcDialogs.alert(_('已击败 ')+unlockedKoroks+_(' 只莫尔德拉吉克'));
+	setBooleans(BOTW_Data.DEFEATED_MOLDUGA,'defeated-molduga');
 	updateCompletionCounts();
 }
 function visitAllLocations(){
-	var missingLocations=setBooleans(BOTW_Data.LOCATIONS);
-	MarcDialogs.alert(_('已探索 ')+missingLocations+_(' 个未知地点'));
+	setBooleans(BOTW_Data.LOCATIONS);
 	updateCompletionCounts();
 }
 /* 一键解锁海拉鲁图鉴：未登记的条目写入官方照片，已拍摄的照片保持不变 */
 function unlockAllCompendium(){
-	var unlocked=0;
+	var changes=0;
 	for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
 		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
-		if(typeof offset!=='number')
-			continue;
-		if(tempFile.readU32(offset+4)===0){
+		if(typeof offset==='number' && tempFile.readU32(offset+4)===0){
 			tempFile.writeU32(offset+4, 0xffffffff);
-			unlocked++;
+			changes++;
 		}
 	}
-	if(unlocked)
-		MarcDialogs.alert(_('已解锁 ')+unlocked+_(' 个图鉴条目'));
-	else
-		MarcDialogs.alert(_('海拉鲁图鉴已全部解锁，无需修改。'));
 	updateCompletionCounts();
+	if(typeof SavegameEditor!=='undefined' && SavegameEditor.showToast)
+		SavegameEditor.showToast(changes? _('已解锁 ')+changes+_(' 个图鉴条目') : _('海拉鲁图鉴已全部解锁'));
 }
+/* 仅把玩家自拍的条目替换为官方照片（0xffffffff），未登记条目保持未解锁 */
 function setCompendiumToStock(){
-	var setToStock=0;
+	var changes=0;
 	for(var i=0; i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
 		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
 		if(typeof offset === 'number'){
 			var val=tempFile.readU32(offset+4);
 			if(val && val!==0xffffffff){
 				tempFile.writeU32(offset+4, 0xffffffff);
-				setToStock++;
+				changes++;
 			}
 		}
 	}
-	MarcDialogs.alert(_('已把 ')+setToStock+_(' 张图鉴照片恢复为官方照片。<br/>现在可以安全删除 <u>pict_book</u> 文件夹下的所有 .jpg 文件。'));
 	updateCompletionCounts();
+	if(typeof SavegameEditor!=='undefined' && SavegameEditor.showToast)
+		SavegameEditor.showToast(changes? _('自拍已替换 ')+changes+_(' 张为官方照片') : _('没有需要替换的自拍照片'));
 }
 
 var mapPinCount = 0;
@@ -3146,7 +3233,7 @@ function loadMapPins(){
 	var count = 0;
 	iterateMapPins(function(val){
 		if (val == 0xffffffff){
-			return false;
+			return true;
 		}
 		count++;
 		//console.log(count, val)
@@ -3242,7 +3329,6 @@ function clearMapPins(){
 	}
 	mapPinCount = 0;
 	setValue('number-map-pins', 0);
-	MarcDialogs.alert(_('已移除 ')+count+_(' 个地图标记'));
 	updateCompletionCounts();
 }
 
@@ -3262,7 +3348,7 @@ function iterateMapPins(f){
 	}
 }
 function iterateMapPinLocations(f){
-	offset = SavegameEditor.Offsets.MapApp_MapIconPos-4;
+	var offset = SavegameEditor.Offsets.MapApp_MapIconPos-4;
 	for (var i = 0;; i++){
 		var base = offset + (8 * i)
 		var hdr = tempFile.readU32(base)
@@ -3315,14 +3401,8 @@ function addToMap(data, icon){
 		}
 	}
 	setValue('number-map-pins', mapPinCount);
+	updateCompletionCounts();
 	return count;
-}
-
-function alertMapPinsAdded(n, what){
-	var message = _('已在地图上添加 ')+n+_(' 个未标记的')+_(what);
-	if (mapPinCount>=MAX_MAP_PINS && n<getValue('map-pins-to-add'))
-		message += '<br/>'+_('地图标记数量已达上限 (')+MAX_MAP_PINS+_(')，请先清除地图标记。');
-	MarcDialogs.alert(message);
 }
 
 function addMapPin(icon, location){
@@ -3354,28 +3434,23 @@ function addMapPin(icon, location){
 }
 
 function addKoroksToMap(){
-	var n = addToMap(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
-	alertMapPinsAdded(n, '克洛格的果实');
+	addToMap(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
 }
 
 function addHinoxToMap(){
-	var n = addToMap(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
-	alertMapPinsAdded(n, '西诺克斯');
+	addToMap(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
 }
 
 function addTalusToMap(){
-	var n = addToMap(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
-	alertMapPinsAdded(n, '岩石巨人');
+	addToMap(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
 }
 
 function addMoldugaToMap(){
-	var n = addToMap(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
-	alertMapPinsAdded(n, '莫尔德拉吉克');
+	addToMap(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
 }
 
 function addLocationsToMap(){
-	var n = addToMap(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
-	alertMapPinsAdded(n, '地点');
+	addToMap(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
 }
 
 

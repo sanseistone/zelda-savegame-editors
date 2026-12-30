@@ -748,6 +748,33 @@ SavegameEditor={
 			return allItems;
 		}
 	},
+	/* 与旷野之息一致：重要物品中除可计数物品外均为唯一品，
+	   同一件（以及英杰誓言原版/升级版同组）已存在时不可再选 */
+	_isUniqueKeyItem:function(itemId){
+		return Item.AVAILABILITY.key.indexOf(itemId)!==-1 && Item.KEY_COUNTABLE.indexOf(itemId)===-1;
+	},
+	_getSageVowGroup:function(itemId){
+		var m=/^Obj_SageSoul(Plus)?_(\w+)$/.exec(itemId||'');
+		return m? m[2] : null;
+	},
+	_isKeyItemConflict:function(itemId, skipItem){
+		if(!itemId || !this.pouches || !this.pouches.key)
+			return false;
+		var group=this._getSageVowGroup(itemId);
+		if(!group && !this._isUniqueKeyItem(itemId))
+			return false;
+		var items=this.pouches.key.items;
+		for(var i=0; i<items.length; i++){
+			var owned=items[i];
+			if(owned===skipItem)
+				continue;
+			if(group && this._getSageVowGroup(owned.id)===group)
+				return true;
+			if(owned.id===itemId)
+				return true;
+		}
+		return false;
+	},
 	editItem:function(item){
 		currentEditingItem=item;
 
@@ -771,6 +798,14 @@ SavegameEditor={
 			item._htmlInputs[prop].disabled=true;
 		}
 	},
+	/* 物品 ID 变更后的联动处理：马鞍/缰绳改写同步马匹选择 */
+	_applyItemIdChange:function(item, oldId, newId){
+		if(item.category==='key' && typeof Horse!=='undefined' && Horse.getTackKind(oldId)){
+			try{ Horse.replaceTackReferences(oldId, newId); }
+			catch(e){ console.error('horse tack replace error:', e); }
+		}
+		SavegameEditor.fixItemAvailabilityFlag(item);
+	},
 	editItemEnd:function(newId){
 		if(currentEditingItem){
 			for(var prop in currentEditingItem._htmlInputs){
@@ -778,13 +813,16 @@ SavegameEditor={
 			}
 
 			if(newId && currentEditingItem.id!==newId){
+				if(currentEditingItem.category==='key' && this._isKeyItemConflict(newId, currentEditingItem))
+					return;
+				var oldId=currentEditingItem.id;
 				currentEditingItem.id=newId;
 				/* 更换装备后同步为该物品的官方默认耐久度 */
 				if(currentEditingItem.category==='weapons' || currentEditingItem.category==='bows' || currentEditingItem.category==='shields')
 					currentEditingItem.durability=Equipment.DEFAULT_DURABILITY[newId] || 70;
 				Pouch.updateItemIcon(currentEditingItem);
 				Pouch.updateItemRow(currentEditingItem);
-				SavegameEditor.fixItemAvailabilityFlag(currentEditingItem);
+				this._applyItemIdChange(currentEditingItem, oldId, newId);
 			}
 
 			currentEditingItem._htmlItemId.style.display='inline';
@@ -803,13 +841,16 @@ SavegameEditor={
 
 			itemList.forEach(el => {
 				var option = document.createElement('div');
-				option.className = 'option';
+				var isDisabled=currentEditingItem.category==='key' && this._isKeyItemConflict(el, currentEditingItem);
+				option.className = isDisabled? 'option disabled' : 'option';
 				option.setAttribute('itemId',el);
-				option.addEventListener('mousedown', function(event){
-					event.preventDefault();
-					event.stopPropagation();
-					SavegameEditor.editItemEnd(this.getAttribute('itemId'));
-				});
+				if(!isDisabled){
+					option.addEventListener('mousedown', function(event){
+						event.preventDefault();
+						event.stopPropagation();
+						SavegameEditor.editItemEnd(this.getAttribute('itemId'));
+					});
+				}
 				if(el===currentEditingItem.id)
 					activeEl=option;
 
@@ -834,9 +875,8 @@ SavegameEditor={
 				this.itemFilterResults.appendChild(option);
 			});
 
-			if(!activeEl && this.itemFilterResults.children.length){
-				activeEl=this.itemFilterResults.children[0];
-			}
+			if(!activeEl)
+				activeEl=this.itemFilterResults.querySelector('.option:not(.disabled)');
 
 			if(activeEl){
 				activeEl.className+=' active';
@@ -853,6 +893,7 @@ SavegameEditor={
 					var opt=document.createElement('option');
 					opt.value=itemList[i];
 					opt.innerHTML=_(itemList[i]);
+					opt.disabled=currentEditingItem.category==='key' && this._isKeyItemConflict(itemList[i], currentEditingItem);
 					this.itemChangeDropdown.appendChild(opt);
 				}
 			}
@@ -1083,68 +1124,268 @@ SavegameEditor={
 
 		return count;
 	},
-	addPinsTowers:function(){
-		return this.addLocationPins(CompletismHashes.TOWERS_FOUND, Coordinates.TOWERS, MapPin.ICON_CRYSTAL, 15);
+	/* 各"在地图上标记遗漏点"按钮对应的 addLocationPins 参数（延迟求值，
+	   因为 CompletismHashes / Coordinates / MapPin 在本文件之后加载；
+	   与实际添加共用此表，保证按钮显隐判定与真实标记行为一致） */
+	getPinAddSpec:function(name){
+		var specs={
+			addPinsTowers:[CompletismHashes.TOWERS_FOUND, Coordinates.TOWERS, MapPin.ICON_CRYSTAL, 15],
+			addPinsShrines:[CompletismHashes.SHRINES_FOUND, Coordinates.SHRINES, MapPin.ICON_CRYSTAL, 50],
+			addPinsLightroots:[CompletismHashes.LIGHTROOTS_FOUND, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL, 50],
+			addPinsKoroksHidden:[CompletismHashes.KOROKS_HIDDEN, Coordinates.KOROKS_HIDDEN, MapPin.ICON_LEAF, 50],
+			addPinsKoroksCarry:[CompletismHashes.KOROKS_CARRY, Coordinates.KOROKS_CARRY, MapPin.ICON_LEAF, 25, 'NotClear'],
+			addPinsBubbuls:[CompletismHashes.BUBBULS_GUIDS, Coordinates.LOCATION_BUBBULS, MapPin.ICON_HEART, 50],
+			addPinsLocations:[CompletismHashes.LOCATIONS_VISITED, Coordinates.LOCATIONS, MapPin.ICON_DIAMOND, 50],
+			addPinsLocationsCaves:[CompletismHashes.LOCATION_CAVES_VISITED2, Coordinates.LOCATION_CAVES, MapPin.ICON_DIAMOND, 50],
+			addPinsLocationsWells:[CompletismHashes.LOCATION_WELLS_VISITED2, Coordinates.LOCATION_WELLS, MapPin.ICON_DIAMOND, 25],
+			addPinsLocationsChasms:[CompletismHashes.LOCATION_CHASMS_VISITED2, Coordinates.LOCATION_CHASMS, MapPin.ICON_DIAMOND, 20],
+			addPinsBossesHinox:[CompletismHashes.BOSSES_HINOXES_DEFEATED, Coordinates.BOSSES_HINOXES, MapPin.ICON_SKULL, 25],
+			addPinsBossesTalus:[CompletismHashes.BOSSES_TALUSES_DEFEATED, Coordinates.BOSSES_TALUSES, MapPin.ICON_SKULL, 25],
+			addPinsBossesMolduga:[CompletismHashes.BOSSES_MOLDUGAS_DEFEATED, Coordinates.BOSSES_MOLDUGAS, MapPin.ICON_SKULL],
+			addPinsBossesFlux:[CompletismHashes.BOSSES_FLUX_CONSTRUCT_DEFEATED, Coordinates.BOSSES_FLUX_CONSTRUCT, MapPin.ICON_SKULL, 20],
+			addPinsBossesFrox:[CompletismHashes.BOSSES_FROXS_DEFEATED, Coordinates.BOSSES_FROXS, MapPin.ICON_SKULL, 20],
+			addPinsBossesGleeok:[CompletismHashes.BOSSES_GLEEOKS_DEFEATED, Coordinates.BOSSES_GLEEOKS, MapPin.ICON_SKULL, 5],
+			addPinsSageWills:[CompletismHashes.SAGE_WILLS_FOUND, Coordinates.SAGE_WILLS, MapPin.ICON_CHEST],
+			addPinsOldMaps:[CompletismHashes.TREASURE_MAPS_FOUND, Coordinates.TREASURE_MAPS, MapPin.ICON_CHEST],
+			addPinsAddison:[CompletismHashes.ADDISON_COMPLETED, Coordinates.ADDISON, MapPin.ICON_HUMAN, 25],
+			addPinsSchematicsStone:[CompletismHashes.SCHEMATICS_STONE_FOUND, Coordinates.SCHEMATICS_STONE, MapPin.ICON_CHEST],
+			addPinsSchematicsYiga:[CompletismHashes.SCHEMATICS_YIGA_FOUND, Coordinates.SCHEMATICS_YIGA, MapPin.ICON_CHEST]
+		};
+		return specs[name];
 	},
-	addPinsShrines:function(){
-		return this.addLocationPins(CompletismHashes.SHRINES_FOUND, Coordinates.SHRINES, MapPin.ICON_CRYSTAL, 50);
+	/* 构建已标记地图坐标集合，供遗漏点判定复用 */
+	_getPinnedCoordinateKeys:function(){
+		var keys={};
+		if(!this.mapPins)
+			return keys;
+		for(var i=0; i<this.mapPins.length; i++){
+			var pin=this.mapPins[i];
+			if(!pin.isFree() && pin.coordinates)
+				keys[pin.coordinates.x+','+pin.coordinates.y+','+pin.map]=true;
+		}
+		return keys;
 	},
-	addPinsLightroots:function(){
-		return this.addLocationPins(CompletismHashes.LIGHTROOTS_FOUND, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL, 50);
+	/* 判断某类"遗漏点"是否还有可新增的地图标记（未标记且存在空余标记槽） */
+	_hasPinableMissing:function(specName, pinnedKeys){
+		var spec=this.getPinAddSpec(specName);
+		if(!spec || !this.mapPins || typeof tempFile==='undefined')
+			return false;
+		var flags=spec[0], coordinates=spec[1], valueFalse=spec[4];
+		var guidSearch=typeof flags[0]==='string';
+		if(typeof valueFalse==='string')
+			valueFalse=hash(valueFalse);
+		else if(typeof valueFalse!=='number')
+			valueFalse=0;
+		if(!pinnedKeys)
+			pinnedKeys=this._getPinnedCoordinateKeys();
+
+		var offsets=guidSearch? null : this._getOffsetsByHashes(flags);
+		var unpinned=0;
+		for(var i=0; i<flags.length && coordinates[i]; i++){
+			var isMissing=guidSearch? !this._findGuid(flags[i]) : tempFile.readU32(offsets[flags[i]])===valueFalse;
+			if(!isMissing)
+				continue;
+			var x=MapPin.formatFloat(coordinates[i][0]);
+			var y=MapPin.formatFloat(coordinates[i][2]);
+			var map=MapPin.getMapByZ(coordinates[i][1]);
+			if(!pinnedKeys[x+','+y+','+map])
+				unpinned++;
+		}
+		if(!unpinned)
+			return false;
+		for(var s=0; s<this.mapPins.length; s++){
+			if(this.mapPins[s].isFree())
+				return true;
+		}
+		return false;
 	},
-	addPinsKoroksHidden:function(){
-		return this.addLocationPins(CompletismHashes.KOROKS_HIDDEN, Coordinates.KOROKS_HIDDEN, MapPin.ICON_LEAF, 50);
+	/* 读取某项完成度进度是否已满 */
+	_isCounterComplete:function(name){
+		if(!name || typeof document==='undefined' || !document.getElementById)
+			return false;
+		var el=document.getElementById('span-'+name+'-counter');
+		var m=el && el.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+		return !!m && parseInt(m[1],10)>=parseInt(m[2],10);
 	},
-	addPinsKoroksCarry:function(){
-		return this.addLocationPins(CompletismHashes.KOROKS_CARRY, Coordinates.KOROKS_CARRY, MapPin.ICON_LEAF, 25, 'NotClear');
+	/* 双行分类（鸟望塔/神庙/树根）的每一行对应各自的完成条件与同一组坐标；
+	   其余分类只有一个进度行，沿用原有 getPinAddSpec 参数 */
+	getCompletionismRowSpecs:function(specName){
+		var rows={
+			addPinsTowers:[
+				{counter:'towers-found', args:[CompletismHashes.TOWERS_FOUND, Coordinates.TOWERS, MapPin.ICON_CRYSTAL]},
+				{counter:'towers-clear', args:[CompletismHashes.TOWERS_ACTIVATED, Coordinates.TOWERS, MapPin.ICON_CRYSTAL]}
+			],
+			addPinsShrines:[
+				{counter:'shrines-found', args:[CompletismHashes.SHRINES_FOUND, Coordinates.SHRINES, MapPin.ICON_CRYSTAL]},
+				{counter:'shrines-clear', args:[CompletismHashes.SHRINES_STATUS, Coordinates.SHRINES, MapPin.ICON_CRYSTAL, undefined, 'Clear']}
+			],
+			addPinsLightroots:[
+				{counter:'lightroots-found', args:[CompletismHashes.LIGHTROOTS_FOUND, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL]},
+				{counter:'lightroots-clear', args:[CompletismHashes.LIGHTROOTS_STATUS, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL, undefined, 'Open']}
+			]
+		};
+		if(rows[specName])
+			return rows[specName];
+		var spec=this.getPinAddSpec(specName);
+		return spec? [{counter:null, args:spec.slice()}] : [];
 	},
-	addPinsBubbuls:function(){
-		return this.addLocationPins(CompletismHashes.BUBBULS_GUIDS, Coordinates.LOCATION_BUBBULS, MapPin.ICON_HEART, 50);
+	/* 完成度按钮状态：
+	   - 成对文字按钮（解锁全部/初始化、在地图上标记/取消标记）默认各显示一个，由点击切换
+	   - 任意进度行已完成（解锁全部后满额，或双行卡片任一行已有进度满额）时，
+	     标记区保留占位，只把「在地图上标记」置为不可选，避免隐藏按钮导致卡片高度与排版跳动；
+	     点击「解锁全部」时若此前已标记，会先撤销图钉并切回「在地图上标记」再置为不可选
+	   - 激活/通过必然已发现：第一行三张卡片的「激活/通过」行完成后，上方「发现」行
+	     同步视为已完成（按钮显示「初始化」并锁定不可选）；撤销激活/通过后恢复可选 */
+	_IMPLIED_FOUND_GROUPS:[
+		{derived:'Completism.setTowersAsFound()', source:'Completism.setTowersAsClear()', counter:'towers-clear'},
+		{derived:'Completism.setShrinesAsFound()', source:'Completism.setShrinesAsClear()', counter:'shrines-clear'},
+		{derived:'Completism.setLightrootsAsFound()', source:'Completism.setLightrootsAsClear()', counter:'lightroots-clear'}
+	],
+	/* 同步「激活/通过 ⇒ 已发现」的派生状态，返回各派生分组是否处于锁定（不可选） */
+	_syncImpliedCompletionismStates:function(){
+		if(!this._buttonToggled)
+			this._buttonToggled={};
+		var implied={};
+		for(var i=0; i<this._IMPLIED_FOUND_GROUPS.length; i++){
+			var pair=this._IMPLIED_FOUND_GROUPS[i];
+			var locked=this._isCounterComplete(pair.counter);
+			if(locked)
+				this._buttonToggled[pair.derived]=true;
+			implied[pair.derived]=locked;
+		}
+		return implied;
 	},
-	addPinsLocations:function(){
-		return this.addLocationPins(CompletismHashes.LOCATIONS_VISITED, Coordinates.LOCATIONS, MapPin.ICON_DIAMOND, 50);
+	_refreshCompletionismButtons:function(){
+		if(typeof document==='undefined' || !document.querySelectorAll)
+			return;
+		if(!this._buttonToggled)
+			this._buttonToggled={};
+
+		var impliedGroups=this._syncImpliedCompletionismStates();
+
+		var cards=document.querySelectorAll('.container-counter[data-pin-group]');
+		Array.prototype.forEach.call(cards, function(card){
+			var actions=card.querySelector('.completionism-pin-actions');
+			if(!actions)
+				return;
+			var lines=card.querySelectorAll('.completionism-stat-line');
+			var anyComplete=false;
+			for(var i=0; i<lines.length; i++){
+				if(this._isCounterComplete(lines[i].getAttribute('data-counter'))){
+					anyComplete=true;
+					break;
+				}
+			}
+			actions.classList.toggle('is-disabled', anyComplete);
+			var actionButtons=actions.querySelectorAll('button');
+			Array.prototype.forEach.call(actionButtons, function(btn){
+				/* 已标记状态下保留「取消标记」可用，以便清理该分类图钉 */
+				btn.disabled=anyComplete && btn.getAttribute('data-toggle-state')==='off';
+			});
+		}, this);
+
+		var buttons=document.querySelectorAll('.container-counter button[data-toggle-group]');
+		Array.prototype.forEach.call(buttons, function(btn){
+			var group=btn.getAttribute('data-toggle-group');
+			var state=btn.getAttribute('data-toggle-state')==='on';
+			btn.classList.toggle('is-complete', (!!this._buttonToggled[group])!==state);
+			if(Object.prototype.hasOwnProperty.call(impliedGroups, group))
+				btn.disabled=!!impliedGroups[group];
+		}, this);
 	},
-	addPinsLocationsCaves:function(){
-		return this.addLocationPins(CompletismHashes.LOCATION_CAVES_VISITED2, Coordinates.LOCATION_CAVES, MapPin.ICON_DIAMOND, 50);
+
+	/* 点击任意「解锁全部」后：该分类已全部完成，无需再保留遗漏点标记，
+	   撤销此前添加的图钉并把标记按钮切回「在地图上标记」（随后由状态刷新置为不可选） */
+	_onUnlockCategory:function(card){
+		if(!card || typeof document==='undefined')
+			return;
+		var specName=card.getAttribute('data-pin-group');
+		if(!specName)
+			return;
+		this._buttonToggled=this._buttonToggled||{};
+		if(this._buttonToggled[specName]){
+			this._buttonToggled[specName]=false;
+			this.cancelPins(specName);
+		}
 	},
-	addPinsLocationsWells:function(){
-		return this.addLocationPins(CompletismHashes.LOCATION_WELLS_VISITED2, Coordinates.LOCATION_WELLS, MapPin.ICON_DIAMOND, 25);
+	/* 从按钮向上找到所属的完成度卡片 */
+	_getCompletionismCard:function(el){
+		while(el && el!==document){
+			if(el.getAttribute && el.getAttribute('data-pin-group'))
+				return el;
+			el=el.parentElement;
+		}
+		return null;
 	},
-	addPinsLocationsChasms:function(){
-		return this.addLocationPins(CompletismHashes.LOCATION_CHASMS_VISITED2, Coordinates.LOCATION_CHASMS, MapPin.ICON_DIAMOND, 20);
+
+	/* 分类标记坐标集合（含图标），用于只清除该分类自己的图钉 */
+	_getCategoryPinKeys:function(specName){
+		var spec=this.getPinAddSpec(specName);
+		if(!spec)
+			return null;
+		var coords=spec[1];
+		var icon=typeof spec[2]==='string'? hash(spec[2]) : spec[2];
+		var keys={};
+		for(var i=0; i<coords.length; i++){
+			var c=coords[i];
+			keys[MapPin.formatFloat(c[0])+','+MapPin.formatFloat(c[2])+','+MapPin.getMapByZ(c[1])]=icon;
+		}
+		return keys;
 	},
-	addPinsBossesHinox:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_HINOXES_DEFEATED, Coordinates.BOSSES_HINOXES, MapPin.ICON_SKULL, 25);
+	_addPinsFor:function(specName){
+		var rowSpecs=this.getCompletionismRowSpecs(specName);
+		if(!rowSpecs.length)
+			return 0;
+		var rows=(typeof document!=='undefined' && document.querySelectorAll)?
+			document.querySelectorAll('[data-pin-row^="'+specName+':"]') : null;
+		var count=0, ran=false;
+		if(rows && rows.length){
+			for(var i=0; i<rows.length; i++){
+				if(this._isCounterComplete(rows[i].getAttribute('data-counter')))
+					continue; /* 略过已完成的进度行 */
+				var idx=parseInt((rows[i].getAttribute('data-pin-row')||'').split(':')[1], 10);
+				var rowSpec=rowSpecs[idx] || rowSpecs[0];
+				var args=rowSpec.args.slice();
+				args[3]=undefined; /* 一次点击标记该行全部遗漏点，仅受地图标记总槽位限制 */
+				count+=this.addLocationPins.apply(this, args);
+				ran=true;
+			}
+		}
+		if(!ran){
+			for(var j=0; j<rowSpecs.length; j++){
+				if(rowSpecs[j].counter && this._isCounterComplete(rowSpecs[j].counter))
+					continue;
+				var fallback=rowSpecs[j].args.slice();
+				fallback[3]=undefined;
+				count+=this.addLocationPins.apply(this, fallback);
+			}
+		}
+		if(count)
+			this.refreshCounterMapPins();
+		this._refreshCompletionismButtons();
+		return count;
 	},
-	addPinsBossesTalus:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_TALUSES_DEFEATED, Coordinates.BOSSES_TALUSES, MapPin.ICON_SKULL, 25);
-	},
-	addPinsBossesMolduga:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_MOLDUGAS_DEFEATED, Coordinates.BOSSES_MOLDUGAS, MapPin.ICON_SKULL);
-	},
-	addPinsBossesFlux:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_FLUX_CONSTRUCT_DEFEATED, Coordinates.BOSSES_FLUX_CONSTRUCT, MapPin.ICON_SKULL, 20);
-	},
-	addPinsBossesFrox:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_FROXS_DEFEATED, Coordinates.BOSSES_FROXS, MapPin.ICON_SKULL, 20);
-	},
-	addPinsBossesGleeok:function(){
-		return this.addLocationPins(CompletismHashes.BOSSES_GLEEOKS_DEFEATED, Coordinates.BOSSES_GLEEOKS, MapPin.ICON_SKULL, 5);
-	},
-	addPinsSageWills:function(){
-		return this.addLocationPins(CompletismHashes.SAGE_WILLS_FOUND, Coordinates.SAGE_WILLS, MapPin.ICON_CHEST);
-	},
-	addPinsOldMaps:function(){
-		return this.addLocationPins(CompletismHashes.TREASURE_MAPS_FOUND, Coordinates.TREASURE_MAPS, MapPin.ICON_CHEST);
-	},
-	addPinsAddison:function(){
-		return this.addLocationPins(CompletismHashes.ADDISON_COMPLETED, Coordinates.ADDISON, MapPin.ICON_HUMAN, 25);
-	},
-	addPinsSchematicsStone:function(){
-		return this.addLocationPins(CompletismHashes.SCHEMATICS_STONE_FOUND, Coordinates.SCHEMATICS_STONE, MapPin.ICON_CHEST);
-	},
-	addPinsSchematicsYiga:function(){
-		return this.addLocationPins(CompletismHashes.SCHEMATICS_YIGA_FOUND, Coordinates.SCHEMATICS_YIGA, MapPin.ICON_CHEST);
+	cancelPins:function(specName){
+		var keys=this._getCategoryPinKeys(specName);
+		if(!keys)
+			return 0;
+		var count=0;
+		for(var i=0; i<this.mapPins.length; i++){
+			var pin=this.mapPins[i];
+			if(pin.isFree() || !pin.coordinates)
+				continue;
+			var key=pin.coordinates.x+','+pin.coordinates.y+','+pin.map;
+			if(keys[key]!==undefined && keys[key]===pin.icon){
+				pin.clear();
+				count++;
+			}
+		}
+		if(count){
+			this.refreshCounterMapPins();
+			UI.toast(_('%s map pins removed').replace('%s', count), 'map-pin-removed');
+		}
+		this._refreshCompletionismButtons();
+		return count;
 	},
 
 	_refreshCounter:function(container, val, max){
@@ -1163,6 +1404,7 @@ SavegameEditor={
 
 		progressBar.appendChild(progress);
 		getField(container+'-counter').appendChild(progressBar);
+		this._refreshCompletionismButtons();
 	},
 	refreshCounterMapPins:function(){
 		SavegameEditor._refreshCounter('pin', MapPin.count(SavegameEditor.mapPins), MapPin.MAX);
@@ -1525,16 +1767,6 @@ SavegameEditor={
 				.replace(/[ _\-]+/g, ' ')
 		}
 
-		/* completiosnim mode */
-		$('#input-radio-completionism-map, #input-radio-completionism-unlock').on('change', function(evt){
-			if(this.value==='unlock'){
-				$('.completionism-actions-map').hide();
-				$('.completionism-actions-unlock').show();
-			}else{
-				$('.completionism-actions-map').show();
-				$('.completionism-actions-unlock').hide();
-			}
-		});
 		/* dropdown */
 		$('#dropdown-item-button-pristine').on('click', function(evt){
 			if(SavegameEditor.restoreDecay(currentEditingItem))
@@ -1690,7 +1922,7 @@ SavegameEditor={
 			this.itemChangeDropdown.appendChild(this.itemFilterResults);
 
 			this.itemChangeDropdown.addEventListener('keydown', (event)=>{
-				var activeEl = this.itemFilterResults.querySelector('.active');
+				var activeEl = this.itemFilterResults.querySelector('.option.active');
 
 				if(activeEl){
 					var changedEl;
@@ -1708,7 +1940,8 @@ SavegameEditor={
 							if(activeEl.previousElementSibling){
 								changedEl=activeEl.previousElementSibling;
 							} else {
-								changedEl=this.itemFilterResults.querySelector('.option:last-child');
+								var enabledOptions=this.itemFilterResults.querySelectorAll('.option:not(.disabled)');
+								changedEl=enabledOptions[enabledOptions.length-1];
 							}
 							break;
 						case 40:
@@ -1717,13 +1950,13 @@ SavegameEditor={
 							if(activeEl.nextElementSibling){
 								changedEl=activeEl.nextElementSibling;
 							} else {
-								changedEl=this.itemFilterResults.querySelector('.option:first-child');
+								changedEl=this.itemFilterResults.querySelector('.option:not(.disabled)');
 							}
 							break;
 						case 33:
 							// prevpage
 							event.preventDefault();
-							var allOptions=this.itemFilterResults.querySelectorAll('.option');
+							var allOptions=this.itemFilterResults.querySelectorAll('.option:not(.disabled)');
 							var indexOf=[].indexOf.call(allOptions, activeEl);
 							indexOf-=8;
 							if(indexOf<0)
@@ -1733,7 +1966,7 @@ SavegameEditor={
 						case 34:
 							// nextpage
 							event.preventDefault();
-							var allOptions=this.itemFilterResults.querySelectorAll('.option');
+							var allOptions=this.itemFilterResults.querySelectorAll('.option:not(.disabled)');
 							var indexOf=[].indexOf.call(allOptions, activeEl);
 							indexOf+=8;
 							if(indexOf>=allOptions.length)
@@ -1743,12 +1976,13 @@ SavegameEditor={
 						case 36:
 							// start
 							event.preventDefault();
-							changedEl=this.itemFilterResults.querySelector('.option:first-child');
+							changedEl=this.itemFilterResults.querySelector('.option:not(.disabled)');
 							break;
 						case 35:
 							// end
 							event.preventDefault();
-							changedEl=this.itemFilterResults.querySelector('.option:last-child');
+							var enabledOptions=this.itemFilterResults.querySelectorAll('.option:not(.disabled)');
+								changedEl=enabledOptions[enabledOptions.length-1];
 							break;
 					}
 
@@ -1790,8 +2024,10 @@ SavegameEditor={
 			this.itemChangeDropdown=document.createElement('select');
 			this.itemChangeDropdown.addEventListener('change', function(){
 				//console.log('change');
+				var oldId=currentEditingItem.id;
 				currentEditingItem.id=this.value;
 				Pouch.updateItemIcon(currentEditingItem);
+				SavegameEditor._applyItemIdChange(currentEditingItem, oldId, this.value);
 			}, false);
 			this.itemChangeDropdown.addEventListener('blur', function(){
 				//console.log('blur');
@@ -2122,6 +2358,23 @@ SavegameEditor={
 			fileReader.readAsText(event.target.files[0]);
 		});
 
+		/* 完成度成对文字按钮：点击后切换为对应的「初始化」/「取消标记」；
+		   点击任意「解锁全部」都会撤销该分类已有标记，随后标记按钮由状态刷新置为不可选 */
+		document.addEventListener('click', function(evt){
+			var btn=evt.target;
+			if(!btn || btn.nodeName!=='BUTTON')
+				return;
+			var group=btn.getAttribute('data-toggle-group');
+			if(!group)
+				return;
+			SavegameEditor._buttonToggled=SavegameEditor._buttonToggled||{};
+			var off=btn.getAttribute('data-toggle-state')!=='on';
+			SavegameEditor._buttonToggled[group]=off;
+			if(off && group.indexOf('Completism.')===0)
+				SavegameEditor._onUnlockCategory(SavegameEditor._getCompletionismCard(btn));
+			SavegameEditor._refreshCompletionismButtons();
+		});
+
 		MarcTooltips.add('#nav button',{className:'dark',fixed:true});
 	},
 
@@ -2185,6 +2438,60 @@ SavegameEditor={
 				}
 			}
 		});
+	},
+
+	/* 首页「最大化 / 初始化」：按现有下拉选项与数值范围一键设置，并触发 change 联动 */
+	_statOptionValue:function(id, last){
+		var el=document.getElementById(id);
+		if(!el || !el.options || !el.options.length)
+			return null;
+		return el.options[last? el.options.length-1 : 0].value;
+	},
+	_numericBoundValue:function(id, maximize, fallback){
+		var el=document.getElementById(id);
+		if(el){
+			var bound=maximize? el.maxValue : el.minValue;
+			if(typeof bound==='number')
+				return bound;
+		}
+		return fallback;
+	},
+	_setHomeFieldValue:function(id, value){
+		if(value===null || value===undefined)
+			return;
+		var el=document.getElementById(id);
+		if(!el)
+			return;
+		el.value=String(value);
+		var evt;
+		try{
+			evt=new Event('change', {bubbles:true});
+		}catch(e){
+			evt=document.createEvent('HTMLEvents');
+			evt.initEvent('change', true, false);
+		}
+		el.dispatchEvent(evt);
+	},
+	_setBasicStats:function(maximize){
+		var values={
+			'number-rupees':this._numericBoundValue('number-rupees', maximize, maximize? 999999 : 0),
+			'select-max-hearts':this._statOptionValue('select-max-hearts', maximize),
+			'select-max-stamina':this._statOptionValue('select-max-stamina', maximize),
+			'select-max-battery':this._statOptionValue('select-max-battery', maximize),
+			'number-pony-points':this._numericBoundValue('number-pony-points', maximize, maximize? 999999 : 0),
+			'number-pouch-size-swords':this._numericBoundValue('number-pouch-size-swords', maximize, maximize? 20 : 9),
+			'number-pouch-size-bows':this._numericBoundValue('number-pouch-size-bows', maximize, maximize? 14 : 5),
+			'number-pouch-size-shields':this._numericBoundValue('number-pouch-size-shields', maximize, maximize? 20 : 4)
+		};
+		Object.keys(values).forEach(function(id){
+			this._setHomeFieldValue(id, values[id]);
+		}, this);
+	},
+	maximizeBasicStats:function(){
+		this._setBasicStats(true);
+	},
+	initializeBasicStats:function(){
+		this._setBasicStats(false);
 	},
 
 	/* load function */
@@ -2284,6 +2591,7 @@ SavegameEditor={
 
 
 		/* map pins */
+		this._buttonToggled={};
 		this.mapPins=MapPin.readAll();
 		this.refreshCounterMapPins();
 
@@ -2368,6 +2676,23 @@ SavegameEditor={
 		}
 	}
 }
+
+/* 按 getPinAddSpec 表统一生成各完成度分类的「在地图上标记 / 取消标记」入口 */
+;(function(){
+	var pinSpecs=[
+		'addPinsTowers','addPinsShrines','addPinsLightroots',
+		'addPinsKoroksHidden','addPinsKoroksCarry','addPinsBubbuls',
+		'addPinsLocations','addPinsLocationsCaves','addPinsLocationsWells','addPinsLocationsChasms',
+		'addPinsBossesHinox','addPinsBossesTalus','addPinsBossesMolduga',
+		'addPinsBossesFlux','addPinsBossesFrox','addPinsBossesGleeok',
+		'addPinsSageWills','addPinsOldMaps','addPinsAddison',
+		'addPinsSchematicsStone','addPinsSchematicsYiga'
+	];
+	pinSpecs.forEach(function(specName){
+		SavegameEditor[specName]=function(){ return this._addPinsFor(specName); };
+		SavegameEditor[specName.replace(/^addPins/, 'cancelPins')]=function(){ return this.cancelPins(specName); };
+	});
+})();
 
 
 
@@ -2556,9 +2881,6 @@ var UI=(function(sge){
 		reset:function(){
 			tabCache={};
 			$('#checkbox-delete-item-warning').prop('checked', true);
-			
-			$('.completionism-actions-map, .completionism-actions-unlock').hide();
-			$('#input-radio-completionism-map, #input-radio-completionism-unlock').prop('checked', false);
 		},
 		showTab:function(newTab){
 			_showTab(newTab);

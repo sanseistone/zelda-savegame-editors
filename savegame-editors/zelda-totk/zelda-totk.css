@@ -207,6 +207,30 @@ tr:last-child{border-bottom:none}
 	min-width:160px;
 	text-align:right;
 }
+/* 首页数值区快捷操作：与右侧输入框列左缘对齐的下划线文字按钮 */
+.stat-quick-actions-row{
+	justify-content:flex-end;
+	padding-right:190px;
+}
+.stat-quick-actions{
+	display:flex;
+	align-items:center;
+	gap:8px;
+	white-space:nowrap;
+}
+.text-button{
+	background:transparent;
+	border:none;
+	font-family:inherit;
+	font-size:100%;
+	color:#c8ac5a;
+	text-decoration:underline;
+	padding:2px 0;
+	cursor:pointer;
+}
+.text-button:hover{
+	color:white;
+}
 
 
 /* grid box */
@@ -588,9 +612,13 @@ label.clickable:has(> input[type=radio]:checked){
 	border-radius: 6px;
 	display: inline-block;
 	text-align: center;
-	width: 240px;
-	padding: 8px;
+	width: 290px;
+	padding: 10px 8px;
 	background-color: rgba(0,0,0,.35);
+	vertical-align: top;
+}
+.container-counter.large{
+	width: 310px;
 }
 .container-counter.clickable{
 	border-color: #b99f65;
@@ -606,8 +634,10 @@ label.clickable:has(> input[type=radio]:checked){
 	border:none;
 	color:inherit;
 	font-family:inherit;
+	font-size:.9em;
 	color:#c8ac5a;
 	text-decoration:underline;
+	padding:0 2px;
 }
 .container-counter button:hover{
 	cursor:pointer;
@@ -616,19 +646,54 @@ label.clickable:has(> input[type=radio]:checked){
 .container-counter{
   position:relative;
 }
-.completionism-actions{
-	display:none;
-	position:absolute;
-	bottom:0;
-	left:0;
-	width:100%;
-	z-index:900;
-	border-radius: 0 0 6px 6px;
-	padding: 8px 0;
-	background-image:linear-gradient(0deg, rgba(4, 18, 13, 0.95) 80%, transparent 100%);
+/* 完成度卡片：进度行（数值 + 进度条 + 解锁全部/初始化）与底部标记行常驻显示 */
+.completionism-stat-line{
+	display:flex;
+	align-items:center;
+	justify-content:center;
+	flex-wrap:wrap;
+	gap:2px;
+	line-height:1.6;
 }
-.container-counter:hover .completionism-actions{
-	display:block;
+.container-counter .progress-bar{
+	width:46px;
+	margin-left:6px;
+}
+/* 激活/通过完成后派生的「已发现」行按钮：显示初始化但锁定不可选 */
+.completionism-row-actions button:disabled{
+	opacity:.4;
+	cursor:not-allowed;
+	text-decoration:none;
+}
+.completionism-row-actions button:disabled:hover{
+	cursor:not-allowed;
+	color:#c8ac5a;
+}
+.completionism-row-actions{
+	display:inline-flex;
+	align-items:center;
+	white-space:nowrap;
+	margin-left:6px;
+}
+.completionism-pin-actions{
+	margin-top:8px;
+	padding-top:6px;
+	border-top:1px solid rgba(255,255,255,.08);
+	white-space:nowrap;
+}
+/* 卡片全部进度完成后，标记按钮仅置灰不可选（保留占位，不影响排版） */
+.completionism-pin-actions.is-disabled button:disabled{
+	opacity:.4;
+	cursor:not-allowed;
+	text-decoration:none;
+}
+.completionism-pin-actions.is-disabled button:disabled:hover{
+	cursor:not-allowed;
+	color:#c8ac5a;
+}
+/* 成对的文字按钮始终只显示一个 */
+.container-counter button.is-complete{
+	display:none !important;
 }
 
 
@@ -1079,6 +1144,13 @@ label.clickable:has(> input[type=radio]:checked){
 .dropdown-item-container .search-filter .option.active, .dropdown-item-container .search-filter .option:hover{
 	cursor:pointer;
 	background-color: rgba(255, 255, 255, .15);
+}
+.dropdown-item-container .search-filter .option.disabled{
+	opacity:.35;
+	cursor:not-allowed;
+}
+.dropdown-item-container .search-filter .option.disabled:hover{
+	background-color:transparent;
 }
 .dropdown-item-container .search-filter .option .item-icon{
 	width: 40px;

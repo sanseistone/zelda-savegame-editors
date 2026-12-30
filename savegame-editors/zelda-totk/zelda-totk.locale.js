@@ -50,6 +50,39 @@ var Locale=(function(ui){
 		if(document.getElementById('select-language'))
 			document.getElementById('select-language').disabled=!status;	
 	};
+	/* 首页"最大心心 / 最大精力"下拉选项：中文模式下翻译显示文案，
+	   英文及其他语言恢复 HTML 原始英文文案；option.value 保持不变 */
+	var _applyStatSelectOptions=function(langCode){
+		var isZh=/^zh/.test(langCode||'');
+		var hearts=document.getElementById('select-max-hearts');
+		if(hearts){
+			Array.prototype.forEach.call(hearts.options, function(opt){
+				if(!opt._originalLabel)
+					opt._originalLabel=opt.textContent;
+				var n=parseInt(opt.value, 10)/4;
+				opt.textContent=isZh ? (n+' 颗心') : opt._originalLabel;
+			});
+		}
+		var stamina=document.getElementById('select-max-stamina');
+		if(stamina){
+			Array.prototype.forEach.call(stamina.options, function(opt){
+				if(!opt._originalLabel)
+					opt._originalLabel=opt.textContent;
+				if(!isZh){
+					opt.textContent=opt._originalLabel;
+					return;
+				}
+				var m=opt._originalLabel.match(/^(\d+) wheel(s?)(?:\+(\d\/5))?$/);
+				if(m){
+					opt.textContent=m[1]+' 圈'+(m[3]? ' + '+m[3] : '');
+				}else if(/^\*Infinite/.test(opt._originalLabel)){
+					opt.textContent='*'+Locale._('Infinite');
+				}else{
+					opt.textContent=Locale._(opt._originalLabel);
+				}
+			});
+		}
+	};
 	var _setLocale=function(langCode){
 		_currentLocale=_cachedLocales[langCode];
 		if(/_alt$/.test(langCode)){
@@ -70,6 +103,7 @@ var Locale=(function(ui){
 			});
 
 		_applyStartup();
+		_applyStatSelectOptions(langCode);
 
 		/* 通知动态生成、不走 data-translate 扫描的控件（如批量下拉选项）重建文案 */
 		try{

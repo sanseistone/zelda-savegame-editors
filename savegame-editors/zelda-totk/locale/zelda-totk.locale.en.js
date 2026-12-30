@@ -1,5 +1,10 @@
 Locale.add('en', {
 /* Zelda TOTK Savegame Editor - english translation */
+'Maximize':'Maximize',
+'Initialize':'Initialize',
+'Unlock all (button)':'Unlock all',
+'Remove pins':'Remove pins',
+'%s entries reset':'%s entries reset',
 
 Weapon_Sword_001:'Traveler\'s Sword',
 Weapon_Sword_002:'Soldier\'s Broadsword',

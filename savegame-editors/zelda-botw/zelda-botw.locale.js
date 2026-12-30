@@ -550,6 +550,34 @@ var BOTW_I18N=(function(){
 "Set to stock"
 ],
 [
+"自拍换官方照",
+"Use stock photos"
+],
+[
+"将所有未登记条目解锁为官方照片",
+"Unlock all unregistered entries with official stock photos"
+],
+[
+"仅将玩家自拍的条目替换为官方照片，不会解锁未登记条目",
+"Replace player-taken photos with official stock photos; does not unlock missing entries"
+],
+[
+"海拉鲁图鉴已全部解锁",
+"Hyrule Compendium is already fully unlocked"
+],
+[
+"自拍已替换 ",
+"Replaced "
+],
+[
+" 张为官方照片",
+" custom photo(s) with official stock photos"
+],
+[
+"没有需要替换的自拍照片",
+"No custom photos to replace"
+],
+[
 "已探索地点",
 "Visited locations"
 ],
@@ -560,6 +588,10 @@ var BOTW_I18N=(function(){
 [
 "地图标记",
 "Map Pins"
+],
+[
+"移除所有地图标记",
+"Remove all map pins"
 ],
 [
 "清除",
@@ -810,6 +842,7 @@ var BOTW_I18N=(function(){
 		["附加属性的加成数值（不是攻击力或耐久度本身）：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成","Modifier bonus value (not the attack power or durability itself): Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = number of arrows per shot; 0 means no bonus"],
 		["耐久度：装备可用的总耐久值","Durability: total durability of the equipment"],
 		["Invalid savegame file","存档文件无效"],
+		["Unable to save: invalid savegame data","无法保存：存档数据无效"],
 		["数值：附加属性的加成值，不是攻击力或耐久度本身。攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；0 表示无加成，4294967295 为最大值","Value: bonus value of the modifier, not the attack power or durability itself. Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = arrows per shot; 0 means no bonus, 4294967295 is the maximum"],
 		["这里填写左侧「附加属性」的加成数值，不是攻击力或耐久度本身：攻击力提升=额外攻击力，耐久力提升=额外耐久度，五连发=每次射出的箭数；速射、狙击、投掷、盾防等属性一般填 0。0 表示无加成，4294967295 为可填写最大值","Set the bonus value for the modifier on the left (not the attack power or durability itself): Attack Up = extra attack power, Durability Up = extra durability, Five-Shot Burst = arrows per shot; for Quick Shot, Long Throw, Shield Guard Up etc. use 0. 0 means no bonus, 4294967295 is the maximum allowed value"]
 	]);
@@ -901,7 +934,13 @@ var BOTW_I18N=(function(){
 		["变量较多时用底部的「页」翻页，每页 100 条。","There are 100 variables per page, use the page buttons at the bottom to browse."],
 		["修改只会写入内存中的存档，点右上角「保存更改」才会导出新的 game_data.sav。","Changes are only written to the savegame in memory; click Save changes (top right) to export the new game_data.sav."],
 		["名称带 [x] [y] [z] 的是向量或数组的分量；以 * 0x 开头的是哈希表里没有的未知变量，只能查看。","Names ending with [x] [y] [z] are vector/array components; entries starting with * 0x are unknown hashes and are read-only."],
-		["不熟悉的变量不要改，可能损坏存档，改动前请先备份存档文件。","Do not edit variables you do not understand, it may corrupt the savegame. Always keep a backup."]
+		["不熟悉的变量不要改，可能损坏存档，改动前请先备份存档文件。","Do not edit variables you do not understand, it may corrupt the savegame. Always keep a backup."],
+		["地图标记编辑器","Map pins editor"],
+		["标记图标","Pin icon"],
+		["标记位置","Pin position"],
+		["导出","Export"],
+		["导入","Import"],
+		["保存","Save"]
 	]);
 
 	var _zh2en={}, _en2zh={};
@@ -1017,7 +1056,12 @@ var BOTW_I18N=(function(){
 
 			if(!_dataZH) _dataZH=window.BOTW_Data_ZH || window.BOTW_Data;
 			if(!_dataEN) _dataEN=window.BOTW_Data_EN;
+			/* zelda-botw.locations.js 在 locale.js 之后加载并挂载 COORDS；切换语言替换
+			   BOTW_Data 时必须保留该坐标表，否则「在地图上标记」按钮会因缺少 COORDS 报错 */
+			var extraCoords=window.BOTW_Data && window.BOTW_Data.COORDS;
 			window.BOTW_Data=(_lang==='en' && _dataEN)?_dataEN:_dataZH;
+			if(extraCoords)
+				window.BOTW_Data.COORDS=extraCoords;
 
 			try{
 				localStorage.setItem('botw_lang', _lang);

@@ -213,7 +213,8 @@ function saveChanges(){
 		}
 	}catch(e){
 		console.error('Failed to save savegame:', e);
-		MarcDialogs.alert('Unable to save: invalid savegame data');
+		var saveError='Unable to save: invalid savegame data';
+		MarcDialogs.alert(typeof _==='function'? _(saveError) : saveError);
 	}
 }
 
@@ -614,6 +615,16 @@ function setNumericRange(f,min,max){
 			throw new Error('MarcFile: out-of-bounds '+method+' at offset '+offset+' (size '+size+', fileSize '+buf.length+')');
 	}
 
+	/* DOM 下拉框/输入框的值常为数字字符串（例如 select-max-hearts 的 "12"），
+	   旧版 DataView.setUint32/setFloat32 会隐式转数字；保留该兼容性，仅拒绝非有限数值 */
+	function toFiniteNumber(value, name){
+		if(typeof value==='string')
+			value=Number(value.trim()===''? 0 : value);
+		if(typeof value!=='number' || !isFinite(value))
+			throw new Error('MarcFile: invalid numeric value for '+name);
+		return value;
+	}
+
 	var fixedSizeMethods={
 		readU8:1, readU16:2, readU24:3, readU32:4, readS8:1, readS16:2, readS32:4,
 		readF32:4, readF64:8,
@@ -628,27 +639,29 @@ function setNumericRange(f,min,max){
 		var isWrite=/^write/.test(name);
 		MarcFile.prototype[name]=function(offset, value){
 			assertRange(this, offset, size, name);
-			if(isWrite && (typeof value!=='number' || !isFinite(value)))
-				throw new Error('MarcFile: invalid numeric value for '+name);
+			if(isWrite)
+				value=toFiniteNumber(value, name);
 			return original.call(this, offset, value);
 		};
 	});
 
-	function wrapVariableLength(name, getSize, checkNumericArg){
+	function wrapVariableLength(name, getSize, checkNumericArg, normalizeNumericArg){
 		var original=MarcFile.prototype[name];
 		if(typeof original!=='function')
 			return;
 		MarcFile.prototype[name]=function(offset, arg1, arg2){
+			if(checkNumericArg)
+				arg1=toFiniteNumber(arg1, name);
+			if(normalizeNumericArg && typeof arg2==='string')
+				arg2=toFiniteNumber(arg2, name);
 			assertRange(this, offset, getSize(arg1, arg2), name);
-			if(checkNumericArg && (typeof arg1!=='number' || !isFinite(arg1)))
-				throw new Error('MarcFile: invalid numeric value for '+name);
-			return original.apply(this, arguments);
+			return original.call(this, offset, arg1, arg2);
 		};
 	}
 	wrapVariableLength('readBytes', function(length){return length;}, true);
 	wrapVariableLength('writeBytes', function(bytes){return bytes? bytes.length : 0;});
 	wrapVariableLength('readString', function(length){return length;}, true);
-	wrapVariableLength('writeString', function(str, length){return typeof length==='number'? length : (str? str.length : 0);});
+	wrapVariableLength('writeString', function(str, length){return typeof length==='number'? length : (str? str.length : 0);}, false, true);
 	wrapVariableLength('readU16String', function(maxLength){return maxLength*2;}, true);
 	wrapVariableLength('writeU16String', function(maxLength){return maxLength*2;}, true);
 }());
