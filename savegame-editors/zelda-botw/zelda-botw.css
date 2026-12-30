@@ -47,6 +47,43 @@ tr:hover{background-color:#250e0e}
 .columns.c12,.columns.twelve{width:99%}
 /* 首页「基本数值」行间距，与王国之泪编辑器一致 */
 .mb-5{margin-bottom:5px}
+/* 首页「基本数值」每行快捷操作：位于输入框左侧的下划线文字按钮 */
+.stat-label-with-actions{
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:12px;
+	box-sizing:border-box;
+	padding-right:12px;
+}
+.stat-row-actions{
+	display:flex;
+	align-items:center;
+	gap:4px;
+	flex:0 0 auto;
+	white-space:nowrap;
+}
+.stat-row-actions .text-button{
+	min-width:0;
+	margin:0;
+	padding:2px 0;
+	border:none;
+	border-radius:0;
+	background:transparent;
+	background-image:none;
+	box-shadow:none;
+	text-shadow:none;
+	transform:none;
+	font-family:inherit;
+	font-size:100%;
+	line-height:inherit;
+	color:#c8ac5a;
+	text-decoration:underline;
+	cursor:pointer;
+}
+.stat-row-actions .text-button:hover{
+	color:white;
+}
 /* 首页「地图标记」计数卡，参照王国之泪编辑器 */
 .container-counter{
 	border:2px solid #313c34;
@@ -1058,4 +1095,171 @@ button.no-text.with-icon:before{margin-right:0px}
 }
 #modal-map-pins-editor-body .changed{
 	background-color:#ffffdf !important;
+}
+
+
+
+/* ===== 完成度卡片（参考王国之泪编辑器） ===== */
+.completionism-grid{
+	margin-bottom:10px;
+	text-align:center;
+}
+.container-counter.completionism-card > .mb-5{
+	margin-bottom:10px;
+}
+.container-counter.completionism-card{
+	width:286px;
+	min-width:286px;
+	padding:10px 8px;
+	margin:0 4px 10px;
+	vertical-align:top;
+	box-sizing:border-box;
+	text-align:center;
+}
+/* 卡片内成对的文字按钮，覆盖全局按钮外观 */
+.completionism-card button{
+	min-width:0;
+	margin:0;
+	padding:0 2px;
+	border:none;
+	border-radius:0;
+	background:transparent;
+	background-image:none;
+	box-shadow:none;
+	text-shadow:none;
+	transition:none;
+	transform:none;
+	font-family:inherit;
+	font-size:.9em;
+	line-height:inherit;
+	color:#c8ac5a;
+	text-decoration:underline;
+	vertical-align:baseline;
+}
+.completionism-card button:hover{
+	cursor:pointer;
+	color:white;
+	border:none;
+	background:transparent;
+}
+.completionism-card button:active,.completionism-card button.active{
+	transform:none;
+	box-shadow:none;
+	background:transparent;
+	border:none;
+}
+/* 进度条 */
+.progress-bar{
+	display:inline-block;
+	vertical-align:middle;
+	background-color:#01130d;
+	width:80px;
+	height:4px;
+	border-radius:8px;
+	margin-left:8px;
+}
+.container-counter .progress-bar{
+	width:46px;
+	margin-left:6px;
+}
+.progress{
+	background-color:#c8ac5a;
+	height:100%;
+	border-radius:8px;
+}
+.progress.complete{
+	background-color:#2ba46b;
+}
+/* 进度行与底部标记行 */
+.completionism-stat-line{
+	display:flex;
+	align-items:center;
+	justify-content:center;
+	flex-wrap:wrap;
+	gap:2px;
+	line-height:1.6;
+}
+.completionism-stat-line > span[id$="-counter"]{
+	white-space:nowrap;
+	font-variant-numeric:tabular-nums;
+}
+.completionism-row-actions{
+	display:inline-flex;
+	align-items:center;
+	white-space:nowrap;
+	margin-left:6px;
+}
+.completionism-row-actions button:disabled{
+	opacity:.4;
+	cursor:not-allowed;
+	text-decoration:none;
+}
+.completionism-row-actions button:disabled:hover{
+	cursor:not-allowed;
+	color:#c8ac5a;
+}
+.completionism-pin-actions{
+	margin-top:8px;
+	padding-top:6px;
+	border-top:1px solid rgba(255,255,255,.08);
+	white-space:nowrap;
+}
+/* 卡片全部完成后，标记按钮仅置灰不可选（保留占位，不影响排版） */
+.completionism-pin-actions.is-disabled button:disabled{
+	opacity:.4;
+	cursor:not-allowed;
+	text-decoration:none;
+}
+.completionism-pin-actions.is-disabled button:disabled:hover{
+	cursor:not-allowed;
+	color:#c8ac5a;
+}
+/* 成对的文字按钮始终只显示一个 */
+.container-counter button.is-complete{
+	display:none !important;
+}
+
+/* 坐标区：标签列收窄，右侧控件组按内容等分；上面 3 个坐标输入框与下面 2 个地图下拉框总宽一致 */
+.coord-row{
+	--coord-box-w:186px;
+	--coord-group-w:calc(var(--coord-box-w) * 3 + 24px);
+	/* 标签保持行首左对齐，控件组通过左外边距自动推到行尾 */
+	justify-content:flex-start;
+	flex-wrap:nowrap;
+	gap:12px;
+}
+.coord-row > .columns{
+	flex:0 0 24%;
+	width:24%;
+	margin-bottom:0;
+}
+/* 马匹坐标行标签更长（含英文），标签列略宽避免换行 */
+.coord-row.coord-row-horse > .columns{
+	flex:0 0 32%;
+	width:32%;
+}
+.coord-inputs{
+	flex:0 0 var(--coord-group-w);
+	width:var(--coord-group-w);
+	min-width:0;
+	margin-left:auto;
+	display:grid;
+	grid-template-columns:repeat(3,minmax(0,1fr));
+	gap:12px;
+	align-items:center;
+}
+.coord-inputs.coord-inputs-2{
+	grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.coord-inputs input[type=text],
+.coord-inputs select{
+	width:100%;
+	max-width:100%;
+	min-width:0;
+	box-sizing:border-box;
+}
+@media only screen and (max-width:721px){
+	.coord-row{flex-wrap:wrap;gap:6px}
+	.coord-row > .columns{flex:0 0 100%;width:100%}
+	.coord-inputs{flex:1 1 100%;width:100%}
 }

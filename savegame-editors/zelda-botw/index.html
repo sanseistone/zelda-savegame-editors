@@ -7,13 +7,13 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, wii u, zelda, breath of the wild, botw, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026123001" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-botw.css?v=2026123010" media="all"/>
 	<script type="text/javascript" src="../savegame-editor.js?v=2026122901"></script>
-	<script type="text/javascript" src="./zelda-botw.js?v=2026123001"></script>
+	<script type="text/javascript" src="./zelda-botw.js?v=2026123007"></script>
 	<script type="text/javascript" src="./zelda-botw.data.js?v=2026122701"></script>
 	<script type="text/javascript" src="./zelda-botw.data.en.js?v=2026122701"></script>
 	<script type="text/javascript" src="./zelda-botw.durability.js?v=2026122562"></script>
-	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026123001"></script>
+	<script type="text/javascript" src="./zelda-botw.locale.js?v=2026123004"></script>
 	<script type="text/javascript" src="./zelda-botw.map-pins-editor.js?v=2026123001"></script>
 	<script type="text/javascript" src="./zelda-botw.locations.js?v=2026122562"></script>
 	<script type="text/javascript" src="./zelda-botw.icons.js?v=2026122562"></script>
@@ -72,39 +72,79 @@
 			<div class="two columns text-right"><span id="span-version"></span></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-rupees">卢比</label></div>
+			<div class="ten columns"><label>游玩时长</label></div>
+			<div class="two columns text-right"><span id="span-playtime"></span></div>
+		</div>
+		<div class="row mb-5">
+			<div class="ten columns stat-label-with-actions">
+				<label for="number-rupees">卢比</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-rupees')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-rupees')">初始化</button>
+				</span>
+			</div>
 			<div class="two columns"><input id="number-rupees" class="full-width" type="text" /></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-mons">魔币（Mon）</label></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="number-mons">魔币（Mon）</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-mons')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-mons')">初始化</button>
+				</span>
+			</div>
 			<div class="two columns"><input id="number-mons" class="full-width" type="text" /></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-relic-gerudo">乌尔波扎的愤怒·剩余次数</label></div>
-			<div class="two columns text-right"><input id="number-relic-gerudo" class="small" type="text" /></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="number-relic-gerudo">乌尔波扎的愤怒·剩余次数</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-relic-gerudo')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-relic-gerudo')">初始化</button>
+				</span>
+			</div>
+			<div class="two columns"><input id="number-relic-gerudo" class="full-width" type="text" /></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-relic-goron">达尔克尔的守护·剩余次数</label></div>
-			<div class="two columns text-right"><input id="number-relic-goron" class="small" type="text" /></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="number-relic-goron">达尔克尔的守护·剩余次数</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-relic-goron')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-relic-goron')">初始化</button>
+				</span>
+			</div>
+			<div class="two columns"><input id="number-relic-goron" class="full-width" type="text" /></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-relic-rito">力巴尔的勇猛·剩余次数</label></div>
-			<div class="two columns text-right"><input id="number-relic-rito" class="small" type="text" /></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="number-relic-rito">力巴尔的勇猛·剩余次数</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-relic-rito')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-relic-rito')">初始化</button>
+				</span>
+			</div>
+			<div class="two columns"><input id="number-relic-rito" class="full-width" type="text" /></div>
 		</div>
 		<div class="row mb-5" id="row-motorcycle">
 			<div class="ten columns"><label for="checkbox-motorcycle">大师摩托</label></div>
 			<div class="two columns text-right"><input id="checkbox-motorcycle" type="checkbox" value="1" /></div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="number-playtime">游玩时长</label></div>
-			<div class="two columns"><input type="text" id="number-playtime" class="text-right full-width" disabled /></div>
-		</div>
-		<div class="row mb-5">
-			<div class="ten columns"><label for="select-max-hearts">最大心心</label></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="select-max-hearts">最大心心</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('select-max-hearts')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('select-max-hearts')">初始化</button>
+				</span>
+			</div>
 			<div class="two columns">
 				<select id="select-max-hearts" class="full-width">
-					<option value="4">1 颗心</option>
-					<option value="8">2 颗心</option>
 					<option value="12">3 颗心</option>
 					<option value="16">4 颗心</option>
 					<option value="20">5 颗心</option>
@@ -137,7 +177,14 @@
 			</div>
 		</div>
 		<div class="row mb-5">
-			<div class="ten columns"><label for="select-max-stamina">最大精力</label></div>
+			<div class="ten columns stat-label-with-actions">
+				<label for="select-max-stamina">最大精力</label>
+				<span class="stat-row-actions">
+					<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('select-max-stamina')">最大化</button>
+					<span class="completionism-action-sep"> / </span>
+					<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('select-max-stamina')">初始化</button>
+				</span>
+			</div>
 			<div class="two columns">
 				<select id="select-max-stamina" class="full-width">
 					<option value="1148846080">1 圈</option>
@@ -164,17 +211,21 @@
 		
 		<!-- Coordinates (Requires a memory editor) -->
 		<h3 class="border-green">坐标</h3>
-		<div class="row mb-5">
-			<div class="six columns"><label for="float-pos-x">林克当前位置（XYZ）</label></div>
-			<div class="two columns"><input id="float-pos-x" onchange="guessMainFieldGrid()" class="full-width" type="text" /></div>
-			<div class="two columns"><input id="float-pos-y" onchange="guessMainFieldGrid()" class="full-width" type="text" /></div>
-			<div class="two columns"><input id="float-pos-z" onchange="guessMainFieldGrid()" class="full-width" type="text" /></div>
+		<div class="row mb-5 coord-row">
+			<div class="three columns"><label for="float-pos-x">林克当前位置（XYZ）</label></div>
+			<div class="coord-inputs">
+				<input id="float-pos-x" onchange="guessMainFieldGrid()" class="full-width" type="text" />
+				<input id="float-pos-y" onchange="guessMainFieldGrid()" class="full-width" type="text" />
+				<input id="float-pos-z" onchange="guessMainFieldGrid()" class="full-width" type="text" />
+			</div>
 		</div>
 
-		<div class="row mb-5">
-			<div class="six columns"><label for="select-pos-maptype">地图</label></div>
-			<div class="three columns"><select id="select-pos-maptype"></select></div>
-			<div class="three columns"><select id="select-pos-map"></select></div>
+		<div class="row mb-5 coord-row">
+			<div class="three columns"><label for="select-pos-maptype">地图</label></div>
+			<div class="coord-inputs coord-inputs-2">
+				<select id="select-pos-maptype" class="full-width"></select>
+				<select id="select-pos-map" class="full-width"></select>
+			</div>
 		</div>
 
 
@@ -205,64 +256,93 @@
 
 		<!-- COMPLETIONISM -->
 		<h3 class="border-red">完成度</h3>
-		<div class="row mb-5">
-			<div class="five columns"><label for="number-koroks">克洛格的果实</label></div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-koroks">0/900</span>
-				<input type="text" id="number-koroks" style="width:50px" disabled />
-				<button onclick="unlockKoroks()">全部获得</button>
-				<button onclick="addKoroksToMap()">在地图上标记</button>
-				<button class="small" onclick="clearKoroks()">清除</button>
+		<input type="hidden" id="number-koroks" />
+		<input type="hidden" id="number-defeated-hinox" />
+		<input type="hidden" id="number-defeated-talus" />
+		<input type="hidden" id="number-defeated-molduga" />
+		<div class="completionism-grid">
+			<div class="container-counter completionism-card" data-completion-card="koroks">
+				<div class="mb-5"><strong>克洛格的果实</strong></div>
+				<div class="completionism-stat-line" data-counter="koroks">
+					<span id="span-koroks-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="koroks" data-toggle-state="off" onclick="unlockKoroks()">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="koroks" data-toggle-state="on" onclick="clearKoroks()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button data-completion-pin="koroks" data-toggle-state="off" onclick="addKoroksToMap()">在地图上标记</button>
+					<button class="is-complete" data-completion-pin="koroks" data-toggle-state="on" onclick="removeKoroksMapPins()">取消标记</button>
+				</div>
 			</div>
-		</div>
-
-		<div class="row mb-5">
-			<div class="five columns"><label for="number-defeated-hinox">已击败西诺克斯</label></div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-hinox">0/0</span>
-				<input type="text" id="number-defeated-hinox" style="width:50px" disabled />
-				<button onclick="defeatAllHinox()">全部击败</button>
-				<button onclick="addHinoxToMap()">在地图上标记</button>
-				<button class="small" onclick="clearDefeatedHinox()">清除</button>
+			<div class="container-counter completionism-card" data-completion-card="hinox">
+				<div class="mb-5"><strong>已击败西诺克斯</strong></div>
+				<div class="completionism-stat-line" data-counter="hinox">
+					<span id="span-hinox-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="hinox" data-toggle-state="off" onclick="defeatAllHinox()">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="hinox" data-toggle-state="on" onclick="clearDefeatedHinox()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button data-completion-pin="hinox" data-toggle-state="off" onclick="addHinoxToMap()">在地图上标记</button>
+					<button class="is-complete" data-completion-pin="hinox" data-toggle-state="on" onclick="removeHinoxMapPins()">取消标记</button>
+				</div>
 			</div>
-		</div>
-		<div class="row mb-5">
-			<div class="five columns"><label for="number-defeated-talus">已击败岩石巨人</label></div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-talus">0/0</span>
-				<input type="text" id="number-defeated-talus" style="width:50px" disabled />
-				<button onclick="defeatAllTalus()">全部击败</button>
-				<button onclick="addTalusToMap()">在地图上标记</button>
-				<button class="small" onclick="clearDefeatedTalus()">清除</button>
+			<div class="container-counter completionism-card" data-completion-card="talus">
+				<div class="mb-5"><strong>已击败岩石巨人</strong></div>
+				<div class="completionism-stat-line" data-counter="talus">
+					<span id="span-talus-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="talus" data-toggle-state="off" onclick="defeatAllTalus()">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="talus" data-toggle-state="on" onclick="clearDefeatedTalus()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button data-completion-pin="talus" data-toggle-state="off" onclick="addTalusToMap()">在地图上标记</button>
+					<button class="is-complete" data-completion-pin="talus" data-toggle-state="on" onclick="removeTalusMapPins()">取消标记</button>
+				</div>
 			</div>
-		</div>
-		<div class="row mb-5">
-			<div class="five columns"><label for="number-defeated-molduga">已击败莫尔德拉吉克</label></div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-molduga">0/0</span>
-				<input type="text" id="number-defeated-molduga" style="width:50px" disabled />
-				<button onclick="defeatAllMolduga()">全部击败</button>
-				<button onclick="addMoldugaToMap()">在地图上标记</button>
-				<button class="small" onclick="clearDefeatedMolduga()">清除</button>
+			<div class="container-counter completionism-card" data-completion-card="molduga">
+				<div class="mb-5"><strong>已击败莫尔德拉吉克</strong></div>
+				<div class="completionism-stat-line" data-counter="molduga">
+					<span id="span-molduga-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="molduga" data-toggle-state="off" onclick="defeatAllMolduga()">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="molduga" data-toggle-state="on" onclick="clearDefeatedMolduga()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button data-completion-pin="molduga" data-toggle-state="off" onclick="addMoldugaToMap()">在地图上标记</button>
+					<button class="is-complete" data-completion-pin="molduga" data-toggle-state="on" onclick="removeMoldugaMapPins()">取消标记</button>
+				</div>
 			</div>
-		</div>
-		<div class="row mb-5">
-			<div class="five columns"><label>海拉鲁图鉴</label></div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-compendium">0/0</span>
-				<button onclick="unlockAllCompendium()" title="将所有未登记条目解锁为官方照片">一键解锁</button>
-				<button onclick="setCompendiumToStock()" title="仅将玩家自拍的条目替换为官方照片，不会解锁未登记条目">自拍换官方照</button>
-				<button class="small" onclick="clearCompendium()">清除</button>
+			<div class="container-counter completionism-card" data-completion-card="locations">
+				<div class="mb-5"><strong>已探索地点</strong></div>
+				<div class="completionism-stat-line" data-counter="locations">
+					<span id="span-locations-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="locations" data-toggle-state="off" onclick="visitAllLocations()">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="locations" data-toggle-state="on" onclick="clearLocations()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button data-completion-pin="locations" data-toggle-state="off" onclick="addLocationsToMap()">在地图上标记</button>
+					<button class="is-complete" data-completion-pin="locations" data-toggle-state="on" onclick="removeLocationsMapPins()">取消标记</button>
+				</div>
 			</div>
-		</div>
-
-		<div class="row mb-5">
-			<div class="five columns">已探索地点</div>
-			<div class="seven columns text-right">
-				<span class="completion-count" id="count-locations">0/0</span>
-				<button onclick="visitAllLocations()">全部探索</button>
-				<button onclick="addLocationsToMap()">在地图上标记</button>
-				<button class="small" onclick="clearLocations()">清除</button>
+			<div class="container-counter completionism-card" data-completion-card="compendium">
+				<div class="mb-5"><strong>海拉鲁图鉴</strong></div>
+				<div class="completionism-stat-line" data-counter="compendium">
+					<span id="span-compendium-counter"></span>
+					<span class="completionism-row-actions">
+						<button data-completion-unlock="compendium" data-toggle-state="off" onclick="unlockAllCompendium()" title="将所有未登记条目解锁为官方照片">解锁全部</button>
+						<button class="is-complete" data-completion-unlock="compendium" data-toggle-state="on" onclick="clearCompendium()">初始化</button>
+					</span>
+				</div>
+				<div class="completionism-pin-actions">
+					<button onclick="setCompendiumToStock()" title="仅将玩家自拍的条目替换为官方照片，不会解锁未登记条目">自拍换官方照</button>
+				</div>
 			</div>
 		</div>
 
@@ -536,11 +616,13 @@
 			</div>
 		</div>
 
-		<div class="row horse-coords-row">
-			<div class="six columns"><label for="float-pos-x-horse">当前马匹坐标（XYZ）</label></div>
-			<div class="two columns"><input id="float-pos-x-horse" class="full-width" type="text" /></div>
-			<div class="two columns"><input id="float-pos-y-horse" class="full-width" type="text" /></div>
-			<div class="two columns"><input id="float-pos-z-horse" class="full-width" type="text" /></div>
+		<div class="row horse-coords-row coord-row coord-row-horse">
+			<div class="three columns"><label for="float-pos-x-horse">当前马匹坐标（XYZ）</label></div>
+			<div class="coord-inputs">
+				<input id="float-pos-x-horse" class="full-width" type="text" />
+				<input id="float-pos-y-horse" class="full-width" type="text" />
+				<input id="float-pos-z-horse" class="full-width" type="text" />
+			</div>
 		</div>
 
 		<!-- 底部工具条：全选 / 添加马（默认即巨大马） / 删除所选 -->

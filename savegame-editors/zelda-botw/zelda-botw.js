@@ -1878,6 +1878,48 @@ SavegameEditor={
 	},
 
 
+	/* 首页「基本数值」每行「最大化 / 初始化」：按字段规格设置并触发 change 校验 */
+	_basicStatSpecs:{
+		'number-rupees':{max:999999, min:0},
+		'number-mons':{max:999999, min:0},
+		'number-relic-gerudo':{max:3, min:0},
+		'number-relic-goron':{max:3, min:0},
+		'number-relic-rito':{max:3, min:0},
+		'select-max-hearts':{select:true, initValue:'12'},
+		'select-max-stamina':{select:true}
+	},
+	_setBasicStatField:function(id, maximize){
+		var spec=this._basicStatSpecs[id];
+		var field=document.getElementById(id);
+		if(!spec || !field)
+			return;
+		var value;
+		if(!maximize && typeof spec.initValue==='string')
+			value=spec.initValue;
+		else if(spec.select){
+			if(!field.options || !field.options.length)
+				return;
+			value=field.options[maximize? field.options.length-1 : 0].value;
+		}else{
+			value=maximize? spec.max : spec.min;
+		}
+		field.value=String(value);
+		var evt;
+		try{
+			evt=new Event('change', {bubbles:true});
+		}catch(e){
+			evt=document.createEvent('HTMLEvents');
+			evt.initEvent('change', true, false);
+		}
+		field.dispatchEvent(evt);
+	},
+	maximizeBasicStat:function(id){
+		this._setBasicStatField(id, true);
+	},
+	initializeBasicStat:function(id){
+		this._setBasicStatField(id, false);
+	},
+
 	preload:function(){
 		this.selectItem=document.createElement('select');
 		this.selectItem.addEventListener('blur', function(){
@@ -1995,7 +2037,8 @@ SavegameEditor={
 		/* prepare editor */
 		setValue('rupees', tempFile.readU32(this.Offsets.RUPEES));
 		setValue('mons', tempFile.readU32(this.Offsets.MONS));
-		setValue('max-hearts', tempFile.readU32(this.Offsets.MAX_HEARTS));
+		/* 最大心最小约束为初始 3 颗心（value 12），低于该值的异常存档加载时抬升到下限 */
+		setValue('max-hearts', Math.max(12, tempFile.readU32(this.Offsets.MAX_HEARTS)));
 		setValue('max-stamina', tempFile.readU32(this.Offsets.MAX_STAMINA));
 
 		setValue('relic-gerudo', tempFile.readU32(this.Offsets.RELIC_GERUDO));
@@ -2169,6 +2212,7 @@ SavegameEditor={
 
 		/* scale score */
 		setValue('scale-score', BOTWScoreCalculator.calculate());
+		resetCompletionismUI();
 		updateCompletionCounts();
 	},
 
@@ -3037,6 +3081,126 @@ function _setSpanText(id, text){
 	if(elem)
 		elem.textContent=text;
 }
+/* ===== 完成度卡片交互（参考王国之泪编辑器） ===== */
+var botwCompletionState={
+	unlocked:{}, /* 分类 -> true：显示「初始化」 */
+	pinned:{}    /* 分类 -> true：显示「取消标记」 */
+};
+function resetCompletionismUI(){
+	botwCompletionState.unlocked={};
+	botwCompletionState.pinned={};
+}
+/* 渲染一项完成度计数与进度条（span-<category>-counter） */
+function _refreshCompletionCounter(category, val, max){
+	var field=document.getElementById('span-'+category+'-counter');
+	if(!field)
+		return;
+	val=parseInt(val,10) || 0;
+	max=parseInt(max,10) || 0;
+	field.innerHTML=val+'<small>/'+max+'</small>';
+	var percentage=max>0? Math.min(100, Math.max(0, Math.round(val/max*100))) : 0;
+	var progressBar=document.createElement('div');
+	progressBar.className='progress-bar';
+	progressBar.title=percentage+'%';
+	var progress=document.createElement('div');
+	progress.className=percentage>=100? 'progress complete' : 'progress';
+	progress.style.width=percentage+'%';
+	progressBar.appendChild(progress);
+	field.appendChild(progressBar);
+}
+/* 读取某一完成度分类是否已全部完成 */
+function _isCompletionCategoryComplete(category){
+	var el=document.getElementById('span-'+category+'-counter');
+	if(!el)
+		return false;
+	var m=(el.textContent || '').replace(/\s+/g,'').match(/(\d+)\/(\d+)/);
+	return !!m && parseInt(m[1],10)>=parseInt(m[2],10);
+}
+/* 刷新完成度卡片的成对按钮显隐与禁用态 */
+function refreshCompletionismButtons(){
+	if(typeof document==='undefined' || !document.querySelectorAll)
+		return;
+	var cards=document.querySelectorAll('[data-completion-card]');
+	for(var i=0; i<cards.length; i++){
+		var card=cards[i];
+		var category=card.getAttribute('data-completion-card');
+		var complete=_isCompletionCategoryComplete(category);
+		/* 进度已满额（含加载存档时即已完成）或已点击过解锁全部，均显示「初始化」 */
+		var unlocked=!!botwCompletionState.unlocked[category] || complete;
+		var rowButtons=card.querySelectorAll('[data-completion-unlock]');
+		for(var j=0; j<rowButtons.length; j++){
+			var b=rowButtons[j];
+			var isOn=b.getAttribute('data-toggle-state')==='on';
+			b.classList.toggle('is-complete', unlocked!==isOn);
+		}
+		var pinActions=card.querySelector('.completionism-pin-actions');
+		if(!pinActions)
+			continue;
+		var pinned=!!botwCompletionState.pinned[category];
+		/* 仅处理成对状态按钮；底部静态功能按钮（如图鉴的「自拍换官方照」）不参与显隐与禁用 */
+		var pinButtons=pinActions.querySelectorAll('button[data-toggle-state]');
+		if(pinButtons.length)
+			pinActions.classList.toggle('is-disabled', complete);
+		for(var k=0; k<pinButtons.length; k++){
+			var pb=pinButtons[k];
+			var pbOn=pb.getAttribute('data-toggle-state')==='on';
+			pb.classList.toggle('is-complete', pinned!==pbOn);
+			/* 该分类全部完成后「在地图上标记」不可选；已标记时保留「取消标记」以便清理 */
+			pb.disabled=complete && !pbOn;
+		}
+	}
+}
+/* 按分类清除该分类添加的地图图钉 */
+function clearCompletionCategoryPins(category){
+	var ICONS=SavegameEditor.Constants.ICON_TYPES;
+	switch(category){
+		case 'koroks':
+			return clearCategoryMapPins(BOTW_Data.KOROKS, ICONS.LEAF);
+		case 'hinox':
+			return clearCategoryMapPins(BOTW_Data.DEFEATED_HINOX, ICONS.SKULL);
+		case 'talus':
+			return clearCategoryMapPins(BOTW_Data.DEFEATED_TALUS, ICONS.SHIELD);
+		case 'molduga':
+			return clearCategoryMapPins(BOTW_Data.DEFEATED_MOLDUGA, ICONS.CHEST);
+		case 'locations':
+			return clearCategoryMapPins(BOTW_Data.LOCATIONS, ICONS.STAR);
+	}
+	return 0;
+}
+/* 点击成对文字按钮：解锁/初始化按钮先由行内 onclick 执行实际操作，
+   事件冒泡到 document 时再切换显示状态；点击「解锁全部」会撤销该分类已有标记 */
+function _completionismDocumentClick(evt){
+	var btn=evt.target;
+	if(!btn || btn.nodeName!=='BUTTON')
+		return;
+	var unlockCategory=btn.getAttribute('data-completion-unlock');
+	if(unlockCategory){
+		var initClicked=btn.getAttribute('data-toggle-state')==='on';
+		if(initClicked){
+			botwCompletionState.unlocked[unlockCategory]=false;
+			botwCompletionState.pinned[unlockCategory]=false;
+		}else{
+			botwCompletionState.unlocked[unlockCategory]=true;
+			if(botwCompletionState.pinned[unlockCategory]){
+				botwCompletionState.pinned[unlockCategory]=false;
+				clearCompletionCategoryPins(unlockCategory);
+				loadMapPins();
+				updateCompletionCounts();
+			}
+		}
+		refreshCompletionismButtons();
+		return;
+	}
+	var pinCategory=btn.getAttribute('data-completion-pin');
+	if(pinCategory){
+		var cancelClicked=btn.getAttribute('data-toggle-state')==='on';
+		botwCompletionState.pinned[pinCategory]=!cancelClicked;
+		refreshCompletionismButtons();
+	}
+}
+if(typeof document!=='undefined' && document.addEventListener)
+	document.addEventListener('click', _completionismDocumentClick, false);
+
 /* 刷新首页「完成度」与「履历」中的进度数值 */
 function updateCompletionCounts(){
 	var koroks=parseInt(getValue('koroks')) || 0;
@@ -3046,13 +3210,15 @@ function updateCompletionCounts(){
 	var locations=countBooleans(BOTW_Data.LOCATIONS);
 	var compendium=countCompendiumEntries();
 
-	_setSpanText('count-koroks', koroks+'/'+BOTW_Data.KOROKS.length);
-	_setSpanText('count-hinox', hinox+'/'+BOTW_Data.DEFEATED_HINOX.length);
-	_setSpanText('count-talus', talus+'/'+BOTW_Data.DEFEATED_TALUS.length);
-	_setSpanText('count-molduga', molduga+'/'+BOTW_Data.DEFEATED_MOLDUGA.length);
-	_setSpanText('count-locations', locations+'/'+BOTW_Data.LOCATIONS.length);
-	_setSpanText('count-compendium', compendium.unlocked+'/'+compendium.total);
+	_refreshCompletionCounter('koroks', koroks, BOTW_Data.KOROKS.length);
+	_refreshCompletionCounter('hinox', hinox, BOTW_Data.DEFEATED_HINOX.length);
+	_refreshCompletionCounter('talus', talus, BOTW_Data.DEFEATED_TALUS.length);
+	_refreshCompletionCounter('molduga', molduga, BOTW_Data.DEFEATED_MOLDUGA.length);
+	_refreshCompletionCounter('locations', locations, BOTW_Data.LOCATIONS.length);
+	_refreshCompletionCounter('compendium', compendium.unlocked, compendium.total);
 	_setSpanText('count-map-pins', (typeof mapPinCount==='number'? mapPinCount:0)+'/'+MAX_MAP_PINS);
+
+	refreshCompletionismButtons();
 
 	/* 履历：难度评分 + 击败统计（王国之泪的履历积分在旷野之息中对应难度评分） */
 	_setSpanText('history-score', BOTWScoreCalculator.calculate());
@@ -3116,47 +3282,62 @@ function clearCategoryMapPins(hashTable, icon){
 		loadMapPins();
 	return cleared;
 }
-/* 首页完成度按钮统一静默修改：不弹确认框与结果提示，修改直接写入内存存档并刷新计数 */
+/* 首页完成度操作统一写入内存存档并弹右下角提示（与王国之泪编辑器一致），不弹确认框 */
+function _showCompletionToast(message){
+	if(typeof SavegameEditor!=='undefined' && SavegameEditor.showToast)
+		SavegameEditor.showToast(message);
+}
 /* 清除克洛格的果实进度：果实数量、克洛格标记一起归零 */
 function clearKoroks(){
-	clearBooleans(BOTW_Data.KOROKS);
+	var cleared=clearBooleans(BOTW_Data.KOROKS);
 	clearCategoryMapPins(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
 	var offset=SavegameEditor._searchHash(0x64622a86); //HiddenKorok_Complete
 	if(typeof offset==='number')
 		tempFile.writeU32(offset+4, 0);
 	setValue('koroks', 0);
+	botwCompletionState.pinned.koroks=false;
 	updateCompletionCounts();
+	_showCompletionToast(_('已清除 ')+cleared+_(' 个克洛格的果实'));
 }
 /* 清除讨伐记录：标记、计数器与地图图钉一起归零 */
-function _clearDefeated(hashTable, counterId, icon){
-	clearBooleans(hashTable);
+function _clearDefeated(hashTable, counterId, icon, label){
+	var cleared=clearBooleans(hashTable);
 	clearCategoryMapPins(hashTable, icon);
 	setValue(counterId, 0);
+	botwCompletionState.pinned[counterId.replace(/^defeated-/,'')]=false;
 	updateCompletionCounts();
+	_showCompletionToast(_('已清除 ')+cleared+_(label));
 }
 function clearDefeatedHinox(){
-	_clearDefeated(BOTW_Data.DEFEATED_HINOX, 'defeated-hinox', SavegameEditor.Constants.ICON_TYPES.SKULL);
+	_clearDefeated(BOTW_Data.DEFEATED_HINOX, 'defeated-hinox', SavegameEditor.Constants.ICON_TYPES.SKULL, ' 只西诺克斯');
 }
 function clearDefeatedTalus(){
-	_clearDefeated(BOTW_Data.DEFEATED_TALUS, 'defeated-talus', SavegameEditor.Constants.ICON_TYPES.SHIELD);
+	_clearDefeated(BOTW_Data.DEFEATED_TALUS, 'defeated-talus', SavegameEditor.Constants.ICON_TYPES.SHIELD, ' 只岩石巨人');
 }
 function clearDefeatedMolduga(){
-	_clearDefeated(BOTW_Data.DEFEATED_MOLDUGA, 'defeated-molduga', SavegameEditor.Constants.ICON_TYPES.CHEST);
+	_clearDefeated(BOTW_Data.DEFEATED_MOLDUGA, 'defeated-molduga', SavegameEditor.Constants.ICON_TYPES.CHEST, ' 只莫尔德拉吉克');
 }
 /* 清除已探索地点及对应的地图图钉 */
 function clearLocations(){
-	clearBooleans(BOTW_Data.LOCATIONS);
+	var cleared=clearBooleans(BOTW_Data.LOCATIONS);
 	clearCategoryMapPins(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	botwCompletionState.pinned.locations=false;
 	updateCompletionCounts();
+	_showCompletionToast(_('已清除 ')+cleared+_(' 个已探索地点'));
 }
 /* 清除海拉鲁图鉴：所有条目写入 0 表示未登记 */
 function clearCompendium(){
+	var cleared=0;
 	for(var i=0;i<BOTW_Data.PICTURE_BOOK_SIZE.length; i++){
 		var offset=SavegameEditor._searchHash(BOTW_Data.PICTURE_BOOK_SIZE[i]);
-		if(typeof offset==='number')
+		if(typeof offset==='number' && tempFile.readU32(offset+4)!==0){
 			tempFile.writeU32(offset+4, 0);
+			cleared++;
+		}
 	}
+	botwCompletionState.pinned.compendium=false;
 	updateCompletionCounts();
+	_showCompletionToast(_('已清除 ')+cleared+_(' 个图鉴条目'));
 }
 
 function unlockKoroks(){
@@ -3176,23 +3357,28 @@ function unlockKoroks(){
 		}
 	}
 	updateCompletionCounts();
+	_showCompletionToast(_('已添加 ')+unlockedKoroks+_(' 个克洛格的果实'));
 }
 
 function defeatAllHinox(){
-	setBooleans(BOTW_Data.DEFEATED_HINOX,'defeated-hinox');
+	var changes=setBooleans(BOTW_Data.DEFEATED_HINOX,'defeated-hinox');
 	updateCompletionCounts();
+	_showCompletionToast(_('已击败 ')+changes+_(' 只西诺克斯'));
 }
 function defeatAllTalus(){
-	setBooleans(BOTW_Data.DEFEATED_TALUS,'defeated-talus');
+	var changes=setBooleans(BOTW_Data.DEFEATED_TALUS,'defeated-talus');
 	updateCompletionCounts();
+	_showCompletionToast(_('已击败 ')+changes+_(' 只岩石巨人'));
 }
 function defeatAllMolduga(){
-	setBooleans(BOTW_Data.DEFEATED_MOLDUGA,'defeated-molduga');
+	var changes=setBooleans(BOTW_Data.DEFEATED_MOLDUGA,'defeated-molduga');
 	updateCompletionCounts();
+	_showCompletionToast(_('已击败 ')+changes+_(' 只莫尔德拉吉克'));
 }
 function visitAllLocations(){
-	setBooleans(BOTW_Data.LOCATIONS);
+	var changes=setBooleans(BOTW_Data.LOCATIONS);
 	updateCompletionCounts();
+	_showCompletionToast(_('已探索 ')+changes+_(' 个未知地点'));
 }
 /* 一键解锁海拉鲁图鉴：未登记的条目写入官方照片，已拍摄的照片保持不变 */
 function unlockAllCompendium(){
@@ -3329,7 +3515,9 @@ function clearMapPins(){
 	}
 	mapPinCount = 0;
 	setValue('number-map-pins', 0);
+	resetCompletionismUI();
 	updateCompletionCounts();
+	_showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
 }
 
 function iterateMapPins(f){
@@ -3433,24 +3621,68 @@ function addMapPin(icon, location){
 	})
 }
 
+/* 地图标记操作结果提示（与王国之泪编辑器一致，显示在右下角） */
+function _toastMapPinsAdded(n, what){
+	var message=_('已在地图上添加 ')+n+_(' 个未标记的')+_(what);
+	if(mapPinCount>=MAX_MAP_PINS && n<getValue('map-pins-to-add'))
+		message+=' '+_('地图标记数量已达上限 (')+MAX_MAP_PINS+_(')，请先清除地图标记。');
+	_showCompletionToast(message);
+}
 function addKoroksToMap(){
-	addToMap(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
+	var n=addToMap(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
+	_toastMapPinsAdded(n, '克洛格的果实');
 }
 
 function addHinoxToMap(){
-	addToMap(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
+	var n=addToMap(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
+	_toastMapPinsAdded(n, '西诺克斯');
 }
 
 function addTalusToMap(){
-	addToMap(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
+	var n=addToMap(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
+	_toastMapPinsAdded(n, '岩石巨人');
 }
 
 function addMoldugaToMap(){
-	addToMap(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
+	var n=addToMap(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
+	_toastMapPinsAdded(n, '莫尔德拉吉克');
 }
 
 function addLocationsToMap(){
-	addToMap(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	var n=addToMap(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	_toastMapPinsAdded(n, '地点');
+}
+
+/* 取消标记：仅移除该分类的地图图钉，不改动完成度进度 */
+function removeKoroksMapPins(){
+	botwCompletionState.pinned.koroks=false;
+	var count=clearCategoryMapPins(BOTW_Data.KOROKS, SavegameEditor.Constants.ICON_TYPES.LEAF);
+	updateCompletionCounts();
+	if(count) _showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
+}
+function removeHinoxMapPins(){
+	botwCompletionState.pinned.hinox=false;
+	var count=clearCategoryMapPins(BOTW_Data.DEFEATED_HINOX, SavegameEditor.Constants.ICON_TYPES.SKULL);
+	updateCompletionCounts();
+	if(count) _showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
+}
+function removeTalusMapPins(){
+	botwCompletionState.pinned.talus=false;
+	var count=clearCategoryMapPins(BOTW_Data.DEFEATED_TALUS, SavegameEditor.Constants.ICON_TYPES.SHIELD);
+	updateCompletionCounts();
+	if(count) _showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
+}
+function removeMoldugaMapPins(){
+	botwCompletionState.pinned.molduga=false;
+	var count=clearCategoryMapPins(BOTW_Data.DEFEATED_MOLDUGA, SavegameEditor.Constants.ICON_TYPES.CHEST);
+	updateCompletionCounts();
+	if(count) _showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
+}
+function removeLocationsMapPins(){
+	botwCompletionState.pinned.locations=false;
+	var count=clearCategoryMapPins(BOTW_Data.LOCATIONS, SavegameEditor.Constants.ICON_TYPES.STAR);
+	updateCompletionCounts();
+	if(count) _showCompletionToast(_('已移除 ')+count+_(' 个地图标记'));
 }
 
 

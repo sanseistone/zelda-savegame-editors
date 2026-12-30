@@ -717,8 +717,16 @@ var BOTW_I18N=(function(){
 " compendium pictures to stock.<br/>You can now safely delete all .jpg files in the <u>pict_book</u> folder."
 ],
 [
-"一键解锁",
+"解锁全部",
 "Unlock all"
+],
+[
+"初始化",
+"Initialize"
+],
+[
+"取消标记",
+"Remove pins"
 ],
 [
 "已解锁 ",

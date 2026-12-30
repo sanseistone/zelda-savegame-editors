@@ -1255,6 +1255,15 @@ SavegameEditor={
 		}
 		return implied;
 	},
+	/* 找到成对状态按钮所在的进度行并返回其计数器名；底部标记按钮返回 null */
+	_getCompletionismRowCounter:function(el){
+		while(el && el!==document){
+			if(el.getAttribute && el.className && /(^|\s)completionism-stat-line(\s|$)/.test(el.className))
+				return el.getAttribute('data-counter');
+			el=el.parentElement;
+		}
+		return null;
+	},
 	_refreshCompletionismButtons:function(){
 		if(typeof document==='undefined' || !document.querySelectorAll)
 			return;
@@ -1288,7 +1297,12 @@ SavegameEditor={
 		Array.prototype.forEach.call(buttons, function(btn){
 			var group=btn.getAttribute('data-toggle-group');
 			var state=btn.getAttribute('data-toggle-state')==='on';
-			btn.classList.toggle('is-complete', (!!this._buttonToggled[group])!==state);
+			/* 进度已满额（含加载存档时即已完成）或已点击过解锁全部，均显示「初始化」 */
+			var toggled=!!this._buttonToggled[group];
+			var rowCounter=this._getCompletionismRowCounter(btn);
+			if(rowCounter && this._isCounterComplete(rowCounter))
+				toggled=true;
+			btn.classList.toggle('is-complete', toggled!==state);
 			if(Object.prototype.hasOwnProperty.call(impliedGroups, group))
 				btn.disabled=!!impliedGroups[group];
 		}, this);
@@ -2472,20 +2486,42 @@ SavegameEditor={
 		}
 		el.dispatchEvent(evt);
 	},
+	/* 首页每个数值字段的「最大化 / 初始化」范围：下拉取首尾选项，数值取上下限；
+	   initValue 用于初始化不等于首项的字段（最大心初始化对应初始 3 颗心） */
+	_basicStatSpecs:{
+		'number-rupees':{max:999999, min:0},
+		'select-max-hearts':{select:true, initValue:'12'},
+		'select-max-stamina':{select:true},
+		'select-max-battery':{select:true},
+		'number-pony-points':{max:999999, min:0},
+		'number-pouch-size-swords':{max:20, min:9},
+		'number-pouch-size-bows':{max:14, min:5},
+		'number-pouch-size-shields':{max:20, min:4}
+	},
+	_setBasicStatField:function(id, maximize){
+		var spec=this._basicStatSpecs[id];
+		if(!spec)
+			return;
+		var value;
+		if(!maximize && typeof spec.initValue==='string')
+			value=spec.initValue;
+		else if(spec.select)
+			value=this._statOptionValue(id, maximize);
+		else
+			value=this._numericBoundValue(id, maximize, maximize? spec.max : spec.min);
+		this._setHomeFieldValue(id, value);
+	},
 	_setBasicStats:function(maximize){
-		var values={
-			'number-rupees':this._numericBoundValue('number-rupees', maximize, maximize? 999999 : 0),
-			'select-max-hearts':this._statOptionValue('select-max-hearts', maximize),
-			'select-max-stamina':this._statOptionValue('select-max-stamina', maximize),
-			'select-max-battery':this._statOptionValue('select-max-battery', maximize),
-			'number-pony-points':this._numericBoundValue('number-pony-points', maximize, maximize? 999999 : 0),
-			'number-pouch-size-swords':this._numericBoundValue('number-pouch-size-swords', maximize, maximize? 20 : 9),
-			'number-pouch-size-bows':this._numericBoundValue('number-pouch-size-bows', maximize, maximize? 14 : 5),
-			'number-pouch-size-shields':this._numericBoundValue('number-pouch-size-shields', maximize, maximize? 20 : 4)
-		};
-		Object.keys(values).forEach(function(id){
-			this._setHomeFieldValue(id, values[id]);
-		}, this);
+		var self=this;
+		Object.keys(this._basicStatSpecs).forEach(function(id){
+			self._setBasicStatField(id, maximize);
+		});
+	},
+	maximizeBasicStat:function(id){
+		this._setBasicStatField(id, true);
+	},
+	initializeBasicStat:function(id){
+		this._setBasicStatField(id, false);
 	},
 	maximizeBasicStats:function(){
 		this._setBasicStats(true);
@@ -2519,7 +2555,8 @@ SavegameEditor={
 		setValue('playtime', this._timeToString(this.readU32('Playtime')));
 
 		setValue('rupees', this.readU32('PlayerStatus.CurrentRupee'));
-		setValue('max-hearts', this.readU32('PlayerStatus.MaxLife'));
+		/* 最大心最小约束为初始 3 颗心（value 12），低于该值的异常存档加载时抬升到下限 */
+		setValue('max-hearts', Math.max(12, this.readU32('PlayerStatus.MaxLife')));
 		setValue('max-stamina', this.readU32('PlayerStatus.MaxStamina'));
 		setValue('max-battery', this.readF32('PlayerStatus.MaxEnergy'));
 		setValue('pony-points', this.readU32('HorseInnMemberPoint'));

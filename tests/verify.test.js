@@ -579,8 +579,23 @@ test('BotW 完成度按钮静默修改、唯一物品排他、马鞍联动与地
 
   // 坐标与地图两行间距与上方列表一致
   const html = fs.readFileSync(path.join(ROOT, 'zelda-botw/index.html'), 'utf8');
-  assert.match(html, /<div class="row mb-5">\s*<div class="six columns"><label for="float-pos-x">/);
-  assert.match(html, /<div class="row mb-5">\s*<div class="six columns"><label for="select-pos-maptype">/);
+  const css = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
+  // 坐标行：3 个输入框与 2 个下拉框各自等分、总宽一致
+  assert.match(html, /<div class="row mb-5 coord-row">\s*<div class="three columns"><label for="float-pos-x">/);
+  assert.match(html, /<div class="row mb-5 coord-row">\s*<div class="three columns"><label for="select-pos-maptype">/);
+  const coordRow = html.slice(html.indexOf('coord-row'), html.indexOf('<!-- MAP PINS -->'));
+  assert.equal((coordRow.match(/<input id="float-pos-[xyz]"/g) || []).length, 3, '三个坐标输入框位于同一等分组');
+  assert.equal((coordRow.match(/<select id="select-pos-[a-z]+"/g) || []).length, 2, '两个地图下拉框位于同一等分组');
+  assert.match(coordRow, /class="coord-inputs">\s*<input id="float-pos-x"[\s\S]*?<input id="float-pos-z"/);
+  assert.match(coordRow, /class="coord-inputs coord-inputs-2">\s*<select id="select-pos-maptype"[\s\S]*?<select id="select-pos-map"/);
+  assert.match(css, /\.coord-row > \.columns\{[^}]*flex:0 0 24%/);
+  assert.match(css, /\.coord-row\.coord-row-horse > \.columns\{[^}]*flex:0 0 32%/);
+  assert.match(css, /\.coord-row\{[^}]*--coord-box-w:186px[^}]*--coord-group-w:calc\(var\(--coord-box-w\) \* 3 \+ 24px\)[^}]*justify-content:flex-start/, '坐标框按内容定宽：每个 186px，三框含间距总宽 582px，标签保持左对齐');
+  assert.match(css, /\.coord-inputs\{[^}]*flex:0 0 var\(--coord-group-w\)[^}]*width:var\(--coord-group-w\)[^}]*margin-left:auto[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, '三框与两下拉共用同一固定总宽并各自等分，控件组贴右、标签留左');
+  assert.match(css, /\.coord-inputs\.coord-inputs-2\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  // 马匹坐标行共用同一套等分布局
+  assert.match(html, /class="row horse-coords-row coord-row coord-row-horse">\s*<div class="three columns"><label for="float-pos-x-horse">/);
+  assert.match(html, /<input id="float-pos-x-horse"[\s\S]*?<input id="float-pos-z-horse"/);
 });
 
 test('TOTK 唯一物品排他、按钮完成态显隐与首页下拉本地化', () => {
@@ -620,6 +635,10 @@ test('TOTK 唯一物品排他、按钮完成态显隐与首页下拉本地化', 
   assert.match(SE._refreshCompletionismButtons.toString(), /querySelectorAll\('\.completionism-stat-line'\)/, '按卡片内进度行判定');
   assert.match(SE._refreshCompletionismButtons.toString(), /anyComplete=true;\s*break/, '任一进度行满额即触发');
   assert.match(SE._refreshCompletionismButtons.toString(), /_buttonToggled\[group\]/, '按钮由点击状态控制');
+  assert.match(SE._refreshCompletionismButtons.toString(), /_isCounterComplete\(rowCounter\)[\s\S]*?toggled=true/,
+    '进度已满额（含存档加载即完成）时按钮显示初始化');
+  assert.match(SE._getCompletionismRowCounter.toString(), /completionism-stat-line/,
+    '仅进度行按钮派生完成状态，底部标记按钮不受影响');
   assert.match(SE.refreshCounterMapPins.toString(), /_refreshCounter/, '地图标记变化后刷新计数');
 
   // 首页最大心心 / 精力下拉本地化逻辑存在且不影响英文原文
@@ -646,11 +665,28 @@ test('BOTW 地图标记独立区块、分类清除与英杰技能按钮常驻', 
   assert.match(html, /id="number-map-pins-to-add"/);
   assert.match(fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.locale.js'), 'utf8'), /"移除所有地图标记",\s*"Remove all map pins"/);
 
-  // 3. 完成度每行与地图标记两行间距均为 mb-5
+  // 3. 完成度改为参考王国之泪的卡片式布局：6 张卡片、5 个地图标记区、成对文字按钮
   const compSection = html.slice(compHeading, html.indexOf('<!-- 履历', compHeading));
-  const compRows = compSection.match(/<div class="row[^"]*">/g) || [];
-  assert.equal(compRows.length, 6);
-  assert.ok(compRows.every(r => r === '<div class="row mb-5">'), '完成度每行都带 mb-5');
+  assert.equal((compSection.match(/class="container-counter completionism-card"/g) || []).length, 6);
+  assert.equal((compSection.match(/class="completionism-stat-line"/g) || []).length, 6);
+  assert.equal((compSection.match(/class="completionism-pin-actions"/g) || []).length, 6,
+    '6 张卡片底部均有操作区（图鉴为自拍换官方照），高度对齐');
+  assert.ok(compSection.indexOf('data-completion-card="locations"') < compSection.indexOf('data-completion-card="compendium"'),
+    '已探索地点排在图鉴之前');
+  for (const cat of ['koroks', 'hinox', 'talus', 'molduga', 'compendium', 'locations']) {
+    assert.ok(compSection.includes(`data-completion-card="${cat}"`));
+    assert.ok(compSection.includes(`id="span-${cat}-counter"`));
+  }
+  for (const id of ['number-koroks', 'number-defeated-hinox', 'number-defeated-talus', 'number-defeated-molduga'])
+    assert.match(compSection, new RegExp(`<input type="hidden" id="${id}"`));
+  assert.equal((compSection.match(/data-completion-unlock="/g) || []).length, 12, '每个分类成对解锁/初始化按钮');
+  assert.equal((compSection.match(/data-completion-pin="/g) || []).length, 10, '5 个分类成对标记/取消标记按钮');
+  const botwCss = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
+  assert.match(botwCss, /\.container-counter\.completionism-card\{[^}]*width:286px/);
+  assert.match(botwCss, /\.progress-bar\{/);
+  assert.match(botwCss, /\.progress\.complete\{[^}]*#2ba46b/);
+  assert.match(botwCss, /\.completionism-pin-actions\.is-disabled button:disabled\{[^}]*opacity/);
+  assert.match(botwCss, /\.container-counter button\.is-complete\{\s*display:none !important/);
   assert.match(html, /<div class="row mb-5">\s*<div class="five columns">\s*<div id="map-pins-edit"/);
 
   // 2. 分类清除同步移除该分类的地图图钉（坐标按每图钉 24 字节布局）
@@ -706,17 +742,73 @@ test('TOTK 首页数值快捷操作与完成度全项解锁/初始化/标记按�
   const completism = fs.readFileSync(path.join(ROOT, 'zelda-totk/zelda-totk.completism.js'), 'utf8');
   const zh = fs.readFileSync(path.join(ROOT, 'zelda-totk/locale/zelda-totk.locale.zh.js'), 'utf8');
 
-  // 首页「最大化 / 初始化」下划线文字按钮，覆盖状态数值与袋子大小
-  assert.match(html, /class="text-button" onclick="SavegameEditor\.maximizeBasicStats\(\)"/);
-  assert.match(html, /class="text-button" onclick="SavegameEditor\.initializeBasicStats\(\)"/);
+  // 首页每个数值行各带一组「最大化 / 初始化」下划线文字按钮，取代原先顶部的全局按钮
+  const statIds = ['number-rupees', 'select-max-hearts', 'select-max-stamina', 'select-max-battery',
+    'number-pony-points', 'number-pouch-size-swords', 'number-pouch-size-bows', 'number-pouch-size-shields'];
+  assert.doesNotMatch(html, /stat-quick-actions-row/);
+  assert.doesNotMatch(html, /onclick="SavegameEditor\.(?:maximize|initialize)BasicStats\(\)"/, '顶部全局按钮已移除');
+  statIds.forEach(id => {
+    assert.match(html, new RegExp(`class="text-button" onclick="SavegameEditor\\.maximizeBasicStat\\('${id}'\\)"`), `缺少 ${id} 最大化按钮`);
+    assert.match(html, new RegExp(`class="text-button" onclick="SavegameEditor\\.initializeBasicStat\\('${id}'\\)"`), `缺少 ${id} 初始化按钮`);
+    assert.match(html, new RegExp(`id="${id}"`), `缺少 ${id} 输入元素`);
+  });
+  assert.equal((html.match(/class="stat-row-actions"/g) || []).length, 8, '8 个数值行各有一组按钮');
   assert.match(css, /\.text-button\{[^}]*text-decoration:underline/);
-  assert.match(SE._setBasicStats.toString(), /number-pouch-size-swords/);
-  assert.match(SE._setBasicStats.toString(), /select-max-stamina/);
+  assert.match(css, /\.stat-row-actions\{[^}]*white-space:nowrap/);
+  assert.equal((html.match(/class="row(?: mb-5)? stat-row"/g) || []).length, 8, '8 个数值行标记为 stat-row');
+  assert.match(css, /\.stat-row \.col-right\{[^}]*flex:0 0 144px[^}]*max-width:144px/, '数值行右侧列固定 144px（与旷野之息一致），文本框与下拉框左右对齐');
+  // 坐标行：3 个 XYZ 输入框等分加宽
+  assert.match(html, /<div class="row mb-10 coord-row">\s*<div class="coord-label"><label for="float-pos-x"/);
+  const totkCoordRow = html.slice(html.indexOf('coord-row'), html.indexOf('<!-- <div class="row">', html.indexOf('coord-row')));
+  assert.equal((totkCoordRow.match(/<input id="float-pos-[xyz]"/g) || []).length, 3, '三个坐标输入框位于同一等分组');
+  assert.equal((totkCoordRow.match(/class="medium"/g) || []).length, 0, '坐标输入框改用 full-width 填满等分列');
+  assert.match(css, /\.coord-row\{[^}]*--coord-box-w:186px[^}]*justify-content:flex-start/, '标签保持左对齐');
+  assert.match(css, /\.coord-inputs\{[^}]*margin-left:auto/, '坐标控件组右对齐，右缘与数值输入框一致');
+  assert.match(css, /\.coord-inputs\{[^}]*flex:0 0 var\(--coord-group-w\)[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.coord-inputs input\[type=text\]\{[^}]*width:100%/);
+  assert.match(SE._setBasicStats.toString(), /_basicStatSpecs/);
+  assert.match(SE.maximizeBasicStat.toString(), /_setBasicStatField\(id, true\)/);
+  assert.match(SE.initializeBasicStat.toString(), /_setBasicStatField\(id, false\)/);
+  Object.keys(SE._basicStatSpecs).forEach(id => assert.ok(statIds.includes(id), `未预期的字段 ${id}`));
+  assert.equal(Object.keys(SE._basicStatSpecs).length, statIds.length, '规格表覆盖全部 8 个数值字段；每行独立生效');
+
+  // 最大心下拉最小约束为 3 颗心：删除 1/2 颗心选项，加载异常低值时抬升到下限
+  const totkHeartsSelect = html.slice(html.indexOf('<select id="select-max-hearts"'), html.indexOf('</select>', html.indexOf('<select id="select-max-hearts"')));
+  assert.match(totkHeartsSelect, /<select id="select-max-hearts"[^>]*>\s*<option value="12">3 hearts<\/option>/);
+  assert.doesNotMatch(totkHeartsSelect, /value="(?:4|8)"/, '不存在 1/2 颗心选项');
+  assert.match(SE.load.toString(), /Math\.max\(12, this\.readU32\('PlayerStatus\.MaxLife'\)\)/);
+
+  // 每行按钮只改对应字段，并触发 change 联动；不影响其它行
+  s.Event = function (type, opts) { this.type = type; this.bubbles = !!(opts && opts.bubbles); };
+  const rupeesEl = s._elements['number-rupees'] = s._makeEl('input');
+  const heartsEl = s._elements['select-max-hearts'] = s._makeEl('select');
+  heartsEl.options = [{ value: '12' }, { value: '160' }];
+  const changed = [];
+  [rupeesEl, heartsEl].forEach(el => {
+    el.dispatchEvent = function (evt) { this.dispatch(evt.type, evt); };
+  });
+  rupeesEl.addEventListener('change', () => changed.push('rupees'));
+  heartsEl.addEventListener('change', () => changed.push('hearts'));
+  SE.maximizeBasicStat('number-rupees');
+  assert.equal(rupeesEl.value, '999999');
+  assert.equal(heartsEl.value, '', '未点击的最大心心行保持不变');
+  assert.deepEqual(changed, ['rupees'], '仅触发对应字段的 change');
+  SE.initializeBasicStat('number-rupees');
+  assert.equal(rupeesEl.value, '0');
+  SE.maximizeBasicStat('select-max-hearts');
+  assert.equal(heartsEl.value, '160', '下拉字段最大化取末项（40 颗心）');
+  SE.initializeBasicStat('select-max-hearts');
+  assert.equal(heartsEl.value, '12', '最大心初始化回到初始 3 颗心（value 12）');
+  assert.deepEqual(changed, ['rupees', 'rupees', 'hearts', 'hearts']);
 
   // 完成度：第一行发现/激活各一行 + 每卡片底部标记区常驻
   assert.equal((html.match(/class="completionism-stat-line"/g) || []).length, 25);
   assert.equal((html.match(/class="completionism-row-actions"/g) || []).length, 25);
-  assert.equal((html.match(/class="completionism-pin-actions"/g) || []).length, 21, '21 个有坐标的分类有标记区，图鉴无坐标');
+  assert.equal((html.match(/class="completionism-pin-actions"/g) || []).length, 22, '21 个有坐标的分类有标记区，图鉴底部为官方照静态操作区');
+  assert.match(html, /<div class="completionism-pin-actions"><button onclick="Completism\.setCompendiumAsStockCurrentOnly\(\)"[^>]*>Set current to stock<\/button><\/div>/,
+    '图鉴「已激活的图鉴使用官方照片」移至底部操作区，与其它卡片高度对齐');
+  assert.doesNotMatch(html, /completionism-row-actions"><button onclick="Completism\.setCompendiumAsStockCurrentOnly\(\)"/,
+    '图鉴进度行仅保留解锁全部/初始化');
   assert.match(css, /\.completionism-pin-actions\{[^}]*border-top/);
   assert.doesNotMatch(html, /class="completionism-actions-map"/);
 
@@ -835,4 +927,210 @@ test('BOTW 图鉴官方照片替换语义与操作反馈', () => {
   assert.match(unlockFn, /海拉鲁图鉴已全部解锁/, '全部解锁时提示无需修改');
   assert.match(locale, /"自拍换官方照"\s*,\s*"Use stock photos"/);
   assert.match(locale, /"没有需要替换的自拍照片"\s*,\s*"No custom photos to replace"/);
+});
+
+test('BOTW 完成度卡片交互与王国之泪一致', () => {
+  const s = createSandbox();
+  sandboxlessMarcFile = s.MarcFile;
+  loadBOTW(s);
+  const html = fs.readFileSync(path.join(ROOT, 'zelda-botw/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
+  const locale = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.locale.js'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.js'), 'utf8');
+
+  // 进度条渲染与非空保护
+  assert.match(s._refreshCompletionCounter.toString(), /span-'\+category\+'-counter/);
+  assert.match(s._refreshCompletionCounter.toString(), /'progress complete'/);
+  assert.match(s._isCompletionCategoryComplete.toString(), /parseInt\(m\[1\],10\)>=parseInt\(m\[2\],10\)/);
+  assert.match(s.updateCompletionCounts.toString(), /_refreshCompletionCounter\('koroks'/);
+  assert.match(s.updateCompletionCounts.toString(), /refreshCompletionismButtons\(\)/);
+
+  // 成对按钮切换与禁用态
+  assert.match(s.refreshCompletionismButtons.toString(), /data-completion-unlock/);
+  assert.match(s.refreshCompletionismButtons.toString(), /botwCompletionState\.unlocked\[category\] \|\| complete/,
+    '进度已满额（含存档加载即完成）时按钮显示初始化');
+  assert.match(s.refreshCompletionismButtons.toString(), /is-disabled/);
+  assert.match(s.refreshCompletionismButtons.toString(), /pb\.disabled=complete && !pbOn/);
+  assert.match(s._completionismDocumentClick.toString(), /data-completion-unlock/);
+  assert.match(s._completionismDocumentClick.toString(), /data-completion-pin/);
+  assert.match(s._completionismDocumentClick.toString(), /clearCompletionCategoryPins/);
+  assert.match(s.clearCompletionCategoryPins.toString(), /BOTW_Data\.KOROKS/);
+  assert.match(s.clearCompletionCategoryPins.toString(), /BOTW_Data\.DEFEATED_HINOX/);
+  assert.match(s.clearCompletionCategoryPins.toString(), /BOTW_Data\.DEFEATED_TALUS/);
+  assert.match(s.clearCompletionCategoryPins.toString(), /BOTW_Data\.DEFEATED_MOLDUGA/);
+  assert.match(s.clearCompletionCategoryPins.toString(), /BOTW_Data\.LOCATIONS/);
+  assert.match(s.resetCompletionismUI.toString(), /unlocked=\{\}/);
+  assert.match(js, /resetCompletionismUI\(\);\s*updateCompletionCounts\(\);\s*\},\s*\/\* save function/,
+    '载入存档时重置完成度按钮状态');
+
+  // 取消标记只清图钉不改进度
+  for (const [fn, hash] of [
+    ['removeKoroksMapPins', 'KOROKS'],
+    ['removeHinoxMapPins', 'DEFEATED_HINOX'],
+    ['removeTalusMapPins', 'DEFEATED_TALUS'],
+    ['removeMoldugaMapPins', 'DEFEATED_MOLDUGA'],
+    ['removeLocationsMapPins', 'LOCATIONS']
+  ]) {
+    assert.match(s[fn].toString(), new RegExp('clearCategoryMapPins\\(BOTW_Data\\.' + hash));
+    assert.match(s[fn].toString(), /updateCompletionCounts\(\)/);
+    assert.match(html, new RegExp(`onclick="${fn}\\(\\)"`));
+    assert.doesNotMatch(s[fn].toString(), /MarcDialogs\.(alert|confirm)/, fn + ' 静默执行');
+  }
+
+  // 进度值改为隐藏域承载，兼容保存与清空逻辑
+  assert.doesNotMatch(html, /<input type="text" id="number-koroks"/);
+  assert.match(js, /setValue\('koroks', tempFile\.readU32/);
+  assert.match(js, /tempFile\.writeU32\(this\.Offsets\.KOROK_SEED_COUNTER, getValue\('koroks'\)\)/);
+
+  // 图鉴卡片保留「自拍换官方照」并加入成对解锁/初始化
+  assert.match(html, /data-completion-card="compendium"/);
+  assert.match(html, /onclick="unlockAllCompendium\(\)"[^>]*>解锁全部<\/button>/);
+  assert.match(html, /class="is-complete" data-completion-unlock="compendium"[^>]*onclick="clearCompendium\(\)">初始化<\/button>/);
+  // 图鉴「自拍换官方照」移到底部操作区，与其它卡片「在地图上标记」同一行高度
+  assert.match(html, /<div class="completionism-pin-actions">\s*<button onclick="setCompendiumToStock\(\)"/);
+  assert.doesNotMatch(html, /completionism-row-actions">\s*<button onclick="setCompendiumToStock\(\)"/);
+  assert.match(s.refreshCompletionismButtons.toString(), /button\[data-toggle-state\]/,
+    '底部静态按钮不参与成对状态显隐与禁用');
+
+  // 中英文词条
+  assert.match(locale, /"解锁全部",\s*\n?"Unlock all"/);
+  assert.match(locale, /"初始化",\s*\n?"Initialize"/);
+  assert.match(locale, /"取消标记",\s*\n?"Remove pins"/);
+  assert.match(css, /\.completionism-card button:disabled|\.completionism-row-actions button:disabled\{[^}]*opacity/);
+});
+
+test('BOTW 首页基本数值按行添加最大化/初始化按钮', () => {
+  const s = createSandbox();
+  sandboxlessMarcFile = s.MarcFile;
+  loadBOTW(s);
+  const SE = s.SavegameEditor;
+  const html = fs.readFileSync(path.join(ROOT, 'zelda-botw/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
+
+  const statIds = ['number-rupees', 'number-mons', 'number-relic-gerudo', 'number-relic-goron',
+    'number-relic-rito', 'select-max-hearts', 'select-max-stamina'];
+  assert.equal((html.match(/class="ten columns stat-label-with-actions"/g) || []).length, 7, '7 个数值行各带按钮组');
+  statIds.forEach(id => {
+    assert.match(html, new RegExp(`onclick="SavegameEditor\\.maximizeBasicStat\\('${id}'\\)"`), `缺少 ${id} 最大化按钮`);
+    assert.match(html, new RegExp(`onclick="SavegameEditor\\.initializeBasicStat\\('${id}'\\)"`), `缺少 ${id} 初始化按钮`);
+    assert.match(html, new RegExp(`id="${id}"`), `缺少 ${id} 输入元素`);
+  });
+  assert.deepEqual(Object.keys(SE._basicStatSpecs).sort(), statIds.slice().sort(), '规格表恰好覆盖 7 个可编辑字段');
+  assert.doesNotMatch(html, /maximizeBasicStat\('number-playtime'\)/, '只读游玩时长与复选框不添加按钮');
+  // 游玩时长与王国之泪一致：纯数值显示（span），不再使用只读输入框，并移至游戏版本下方
+  assert.doesNotMatch(html, /id="number-playtime"/, '游玩时长不再使用只读输入框');
+  assert.match(html, /<div class="ten columns"><label>游玩时长<\/label><\/div>\s*<div class="two columns text-right"><span id="span-playtime"><\/span><\/div>/);
+  const versionPos = html.indexOf('id="span-version"');
+  const playtimePos = html.indexOf('id="span-playtime"');
+  const rupeesPos = html.indexOf('id="number-rupees"');
+  assert.ok(versionPos > 0 && playtimePos > versionPos && playtimePos < rupeesPos,
+    '游玩时长紧随游戏版本之后、位于卢比之前');
+  const botwJs = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.js'), 'utf8');
+  assert.match(botwJs, /setValue\('playtime',this\._timeToString\(tempFile\.readU32\(this\.Offsets\.PLAYTIME\)\)\)/,
+    '读档通过 span-playtime 写入格式化时长');
+  assert.match(css, /\.stat-label-with-actions\{[^}]*justify-content:space-between/);
+  assert.match(css, /\.stat-row-actions \.text-button\{[^}]*text-decoration:underline/);
+  ['relic-gerudo', 'relic-goron', 'relic-rito'].forEach(id => {
+    assert.match(html, new RegExp(`<div class="two columns"><input id="number-${id}" class="full-width" type="text" /></div>`),
+      id + ' 采用与其他数值框一致的宽度列，不再使用 small');
+  });
+
+  // 最大心下拉最小约束为 3 颗心：删除 1/2 颗心选项，加载异常低值时抬升到下限
+  const botwHeartsSelect = html.slice(html.indexOf('<select id="select-max-hearts"'), html.indexOf('</select>', html.indexOf('<select id="select-max-hearts"')));
+  assert.match(botwHeartsSelect, /<select id="select-max-hearts"[^>]*>\s*<option value="12">3 颗心<\/option>/);
+  assert.doesNotMatch(botwHeartsSelect, /value="(?:4|8)"/, '不存在 1/2 颗心选项');
+  assert.match(SE.load.toString(), /Math\.max\(12, tempFile\.readU32\(this\.Offsets\.MAX_HEARTS\)\)/);
+
+  // 逐项交互：输入框与下拉框各自独立生效
+  s.Event = function (type, opts) { this.type = type; this.bubbles = !!(opts && opts.bubbles); };
+  const elements = {};
+  statIds.forEach(id => {
+    const el = s._makeEl(id.startsWith('select-') ? 'select' : 'input');
+    el.dispatchEvent = function (evt) { this.dispatch(evt.type, evt); };
+    elements[id] = el;
+    s._elements[id] = el;
+  });
+  elements['select-max-hearts'].options = [{ value: '12' }, { value: '120' }];
+  elements['select-max-stamina'].options = [{ value: '1148846080' }, { value: '1161527296' }];
+  const changed = [];
+  statIds.forEach(id => elements[id].addEventListener('change', () => changed.push(id)));
+
+  SE.maximizeBasicStat('number-rupees');
+  assert.equal(elements['number-rupees'].value, '999999');
+  assert.equal(elements['number-mons'].value, '', '未点击行不受影响');
+  assert.deepEqual(changed, ['number-rupees'], '仅触发对应字段 change');
+  SE.initializeBasicStat('number-rupees');
+  assert.equal(elements['number-rupees'].value, '0');
+
+  SE.maximizeBasicStat('number-mons');
+  assert.equal(elements['number-mons'].value, '999999');
+  SE.initializeBasicStat('number-mons');
+  assert.equal(elements['number-mons'].value, '0');
+
+  ['number-relic-gerudo', 'number-relic-goron', 'number-relic-rito'].forEach(id => {
+    SE.maximizeBasicStat(id);
+    assert.equal(elements[id].value, '3', id + ' 最大化为正常上限 3 次');
+    SE.initializeBasicStat(id);
+    assert.equal(elements[id].value, '0', id + ' 初始化为未获得技能的 0 次');
+  });
+
+  SE.maximizeBasicStat('select-max-hearts');
+  assert.equal(elements['select-max-hearts'].value, '120', '最大心最大化 30 颗心');
+  SE.initializeBasicStat('select-max-hearts');
+  assert.equal(elements['select-max-hearts'].value, '12', '最大心初始化 3 颗心');
+  SE.maximizeBasicStat('select-max-stamina');
+  assert.equal(elements['select-max-stamina'].value, '1161527296', '最大精力最大化 3 圈');
+  SE.initializeBasicStat('select-max-stamina');
+  assert.equal(elements['select-max-stamina'].value, '1148846080', '最大精力初始化 1 圈');
+});
+
+test('BOTW 完成度操作与地图标记弹出右下角提示', () => {
+  const s = createSandbox();
+  sandboxlessMarcFile = s.MarcFile;
+  loadBOTW(s);
+  const SE = s.SavegameEditor;
+  const js = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'zelda-botw/zelda-botw.css'), 'utf8');
+  const toasts = [];
+  s._ = m => m;
+  s.BOTWScoreCalculator = { calculate() { return 0; } };
+  SE.showToast = m => toasts.push(String(m));
+  ['koroks', 'defeated-hinox', 'defeated-talus', 'defeated-molduga'].forEach(name => {
+    const el = s.document.register('number-' + name, 'input');
+    el.value = '0';
+  });
+
+  s.visitAllLocations();
+  assert.match(toasts.pop(), /^已探索 \d+ 个未知地点$/, '解锁全部地点给出数量提示');
+  s.clearLocations();
+  assert.match(toasts.pop(), /^已清除 \d+ 个已探索地点$/, '初始化地点给出清除数量提示');
+  s.defeatAllHinox();
+  assert.match(toasts.pop(), /^已击败 \d+ 只西诺克斯$/, '解锁全部西诺克斯给出提示');
+  s.clearDefeatedHinox();
+  assert.match(toasts.pop(), /^已清除 \d+ 只西诺克斯$/, '初始化西诺克斯给出提示');
+  s.defeatAllTalus();
+  assert.match(toasts.pop(), /^已击败 \d+ 只岩石巨人$/);
+  s.clearDefeatedTalus();
+  assert.match(toasts.pop(), /^已清除 \d+ 只岩石巨人$/);
+  s.defeatAllMolduga();
+  assert.match(toasts.pop(), /^已击败 \d+ 只莫尔德拉吉克$/);
+  s.clearDefeatedMolduga();
+  assert.match(toasts.pop(), /^已清除 \d+ 只莫尔德拉吉克$/);
+  s.unlockAllCompendium();
+  assert.ok(toasts.length && /图鉴/.test(toasts.pop()), '解锁全部图鉴给出提示');
+  s.clearCompendium();
+  assert.match(toasts.pop(), /^已清除 \d+ 个图鉴条目$/, '初始化图鉴给出清除数量提示');
+  s.clearMapPins();
+  assert.match(toasts.pop(), /^已移除 \d+ 个地图标记$/, '移除所有地图标记给出提示');
+
+  // 克洛格与标记操作同样调用统一提示入口
+  for (const fn of ['unlockKoroks', 'clearKoroks', 'addKoroksToMap', 'addHinoxToMap', 'addTalusToMap',
+    'addMoldugaToMap', 'addLocationsToMap', 'removeKoroksMapPins', 'removeHinoxMapPins',
+    'removeTalusMapPins', 'removeMoldugaMapPins', 'removeLocationsMapPins']) {
+    assert.match(js, new RegExp('function ' + fn + '\\([^)]*\\)\\{[\\s\\S]*?_showCompletionToast|function ' + fn + '\\([^)]*\\)\\{[\\s\\S]*?addToMap'),
+      fn + ' 应给出提示');
+  }
+  assert.match(js, /function _showCompletionToast\(message\)\{[\s\S]*?SavegameEditor\.showToast\(message\)/);
+  assert.match(js, /function _toastMapPinsAdded\(n, what\)\{[\s\S]*?地图标记数量已达上限/);
+  assert.match(css, /#toasts-container\{position:fixed;bottom:10px;right:10px/);
 });

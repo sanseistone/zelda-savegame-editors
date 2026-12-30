@@ -207,15 +207,20 @@ tr:last-child{border-bottom:none}
 	min-width:160px;
 	text-align:right;
 }
-/* 首页数值区快捷操作：与右侧输入框列左缘对齐的下划线文字按钮 */
-.stat-quick-actions-row{
-	justify-content:flex-end;
-	padding-right:190px;
+/* 首页数值行统一右侧输入列宽，与旷野之息编辑器的 .two columns 列宽一致 */
+.stat-row .col-right{
+	flex:0 0 144px;
+	width:144px;
+	min-width:144px;
+	max-width:144px;
 }
-.stat-quick-actions{
+/* 首页数值区每行快捷操作：位于输入框左侧的下划线文字按钮 */
+.stat-row-actions{
 	display:flex;
 	align-items:center;
-	gap:8px;
+	gap:4px;
+	margin-left:auto;
+	margin-right:14px;
 	white-space:nowrap;
 }
 .text-button{
@@ -938,9 +943,43 @@ label.clickable:has(> input[type=radio]:checked){
 @media only screen and (max-width:961px){
 	.wrapper{max-width:auto; padding-left:10px;padding-right:10px;}
 }
+/* 坐标行：标签列收窄，右侧 3 个坐标输入框等分加宽，完整显示浮点数 */
+.coord-row{
+	--coord-box-w:186px;
+	--coord-group-w:calc(var(--coord-box-w) * 3 + 24px);
+	/* 标签保持行首左对齐，控件组通过左外边距自动推到行尾 */
+	justify-content:flex-start;
+	flex-wrap:nowrap;
+	gap:12px;
+}
+.coord-row > .coord-label{
+	flex:0 0 24%;
+	width:24%;
+	min-width:0;
+}
+.coord-inputs{
+	flex:0 0 var(--coord-group-w);
+	width:var(--coord-group-w);
+	min-width:0;
+	margin-left:auto;
+	display:grid;
+	grid-template-columns:repeat(3,minmax(0,1fr));
+	gap:12px;
+	align-items:center;
+}
+.coord-inputs input[type=text]{
+	width:100%;
+	max-width:100%;
+	min-width:0;
+	box-sizing:border-box;
+}
 @media only screen and (max-width:721px){
 	#header .columns-6,#header .columns.six{width:100%;text-align:center}
+	.coord-row{flex-wrap:wrap;gap:6px}
+	.coord-row > .coord-label{flex:0 0 100%;width:100%}
+	.coord-inputs{flex:1 1 100%;width:100%}
 	#the-editor{font-size:13px}
+	.stat-row .col-right{flex-basis:144px;width:144px;min-width:144px;max-width:144px}
 }
 @media only screen and (max-width:481px){
 	#the-editor{font-size:12px}

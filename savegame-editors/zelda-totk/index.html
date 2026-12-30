@@ -7,11 +7,11 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, switch, zelda, tears of the kingdom, totk, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=15" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=21" media="all"/>
 	<script type="text/javascript" src="./lib/cash.min.js?version=1"></script>
 	<script type="text/javascript" src="./lib/murmurhash3js.min.js?version=1"></script>
 	<script type="text/javascript" src="../savegame-editor.js?version=2"></script>
-	<script type="text/javascript" src="./zelda-totk.js?version=31"></script>
+	<script type="text/javascript" src="./zelda-totk.js?version=36"></script>
 	<script type="text/javascript" src="./zelda-totk.locale.js?version=18"></script>
 	<script type="text/javascript" src="./zelda-totk.variables.js?version=2"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=8"></script>
@@ -111,23 +111,24 @@
 			<div><label data-translate="Playtime">Playtime</label></div>
 			<div><span id="span-playtime"></span></div>
 		</div>
-		<div class="row stat-quick-actions-row mb-5">
-			<div class="stat-quick-actions">
-				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStats()" data-translate="Maximize">Maximize</button>
-				<span class="completionism-action-sep"> / </span>
-				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStats()" data-translate="Initialize">Initialize</button>
-			</div>
-		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="number-rupees" data-translate="Rupees">Rupees</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-rupees')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-rupees')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right"><input id="number-rupees" class="full-width" type="text" /></div>
 		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="select-max-hearts" data-translate="Max. hearts">Max. hearts</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('select-max-hearts')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('select-max-hearts')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right">
 				<select id="select-max-hearts" class="full-width">
-					<option value="4">1 heart</option>
-					<option value="8">2 hearts</option>
 					<option value="12">3 hearts</option>
 					<option value="16">4 hearts</option>
 					<option value="20">5 hearts</option>
@@ -169,8 +170,13 @@
 				</select>
 			</div>
 		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="select-max-stamina" data-translate="Max. stamina">Max. stamina</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('select-max-stamina')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('select-max-stamina')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right">
 				<select id="select-max-stamina" class="full-width">
 					<option value="1148846080">1 wheel</option>
@@ -188,8 +194,13 @@
 				</select>
 			</div>
 		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="select-max-battery" data-translate="Battery size">Battery size</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('select-max-battery')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('select-max-battery')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right">
 				<select id="select-max-battery" class="full-width">
 					<option value="3000">3000</option>
@@ -241,34 +252,54 @@
 				</select>
 			</div>
 		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="number-pony-points" data-translate="Pony points">Pony points</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-pony-points')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-pony-points')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right"><input id="number-pony-points" class="full-width" type="text" /></div>
 		</div>
 		
 		<!-- Pouch size -->
 		<h3 class="border-green" data-translate="Pouch size">Pouch size</h3>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="number-pouch-size-swords" data-translate="Sword pouch size">Sword pouch size</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-pouch-size-swords')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-pouch-size-swords')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right"><input id="number-pouch-size-swords" class="full-width" type="text" /></div>
 		</div>
-		<div class="row mb-5">
+		<div class="row mb-5 stat-row">
 			<div><label for="number-pouch-size-bows" data-translate="Bow pouch size">Bow pouch size</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-pouch-size-bows')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-pouch-size-bows')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right"><input id="number-pouch-size-bows" class="full-width" type="text" /></div>
 		</div>
-		<div class="row">
+		<div class="row stat-row">
 			<div><label for="number-pouch-size-shields" data-translate="Shield pouch size">Shield pouch size</label></div>
+			<div class="stat-row-actions">
+				<button type="button" class="text-button" onclick="SavegameEditor.maximizeBasicStat('number-pouch-size-shields')" data-translate="Maximize">Maximize</button>
+				<span class="completionism-action-sep"> / </span>
+				<button type="button" class="text-button" onclick="SavegameEditor.initializeBasicStat('number-pouch-size-shields')" data-translate="Initialize">Initialize</button>
+			</div>
 			<div class="col-right"><input id="number-pouch-size-shields" class="full-width" type="text" /></div>
 		</div>
 	
 		<!-- Coordinates -->
 		<h3 class="border-orange" data-translate="Link's position">Link's position</h3>
-		<div class="row mb-10">
-			<div><label for="float-pos-x" data-translate="Coordinates">Coordinates</label> (XYZ)</div>
-			<div class="col-right">
-				<input id="float-pos-x" class="medium" type="text" />
-				<input id="float-pos-y" class="medium" type="text" />
-				<input id="float-pos-z" class="medium" type="text" />
+		<div class="row mb-10 coord-row">
+			<div class="coord-label"><label for="float-pos-x" data-translate="Coordinates">Coordinates</label> (XYZ)</div>
+			<div class="coord-inputs">
+				<input id="float-pos-x" class="full-width" type="text" />
+				<input id="float-pos-y" class="full-width" type="text" />
+				<input id="float-pos-z" class="full-width" type="text" />
 			</div>
 		</div>
 		<!-- <div class="row">
@@ -578,7 +609,8 @@
 		<div class="mb-10 text-center">
 			<div class="container-counter">
 				<div class="mb-10"><strong data-translate="Hyrule Compendium">Hyrule Compendium</strong></div>
-				<div class="completionism-stat-line" data-counter="compendium"><span id="span-compendium-counter"></span><span class="completionism-row-actions"><button onclick="Completism.setCompendiumAsStockCurrentOnly()" data-translate="Set current to stock">Set current to stock</button><button data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="off" onclick="Completism.setCompendiumAsBought()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="on" onclick="Completism.resetCompendium()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-stat-line" data-counter="compendium"><span id="span-compendium-counter"></span><span class="completionism-row-actions"><button data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="off" onclick="Completism.setCompendiumAsBought()" data-translate="Unlock all (button)">Unlock all</button><button class="is-complete" data-toggle-group="Completism.setCompendiumAsBought()" data-toggle-state="on" onclick="Completism.resetCompendium()" data-translate="Initialize">Initialize</button></span></div>
+				<div class="completionism-pin-actions"><button onclick="Completism.setCompendiumAsStockCurrentOnly()" data-translate="Set current to stock">Set current to stock</button></div>
 			</div>
 		</div>
 
