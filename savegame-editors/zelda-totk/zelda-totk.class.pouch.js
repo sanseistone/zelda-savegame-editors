@@ -73,7 +73,8 @@ Pouch.prototype.remove=function(index){
 		if(index===-1)
 			throw new Error('Item not found in pouch '+this.category);
 	}
-	if(index>=this.items.length)
+	/* 拦截负数、非整数与 undefined，避免 splice(-1,1) 误删末项或 splice(undefined,1) 误删首项 */
+	if(typeof index!=='number' || !isFinite(index) || Math.floor(index)!==index || index<0 || index>=this.items.length)
 		return false;
 
 	var removedItem=this.items[index];
@@ -441,7 +442,7 @@ Pouch.createItemInput=function(item, propertyName, type, options){
 		
 
 		if(type==='Int' || type==='UInt' || type==='Float'){					
-			if(type==='Uint'){
+			if(type==='UInt'){
 				input.minValue=0;
 				input.maxValue=4294967295;
 			}else{

@@ -638,12 +638,12 @@ var TOTK_Batch=(function(){
 		buttonEnhance.addEventListener('click', function(){ TOTK_Batch.enhanceAllFood(); }, false);
 		bar.appendChild(buttonEnhance);
 
-		/* 8. 删除 */
+		/* 8. 删除（与其他分类页统一：文案「删除所选」并附带已选数量） */
 		var buttonDelete=document.createElement('button');
 		buttonDelete.type='button';
-		buttonDelete.className='btn btn-danger batch-delete food-delete';
-		buttonDelete.setAttribute('data-translate','Delete');
-		buttonDelete.innerText=_('Delete');
+		buttonDelete.className='btn btn-danger batch-delete';
+		buttonDelete.setAttribute('data-translate', 'Delete selected');
+		buttonDelete.innerText=_('Delete selected');
 		buttonDelete.disabled=true;
 		buttonDelete.addEventListener('click', function(){ TOTK_Batch.deleteSelected('food'); }, false);
 		bar.appendChild(buttonDelete);
@@ -691,19 +691,6 @@ var TOTK_Batch=(function(){
 				category, 'dye',
 				'Apply dye color to selected armors',
 				Armor.OPTIONS_DYE_COLORS
-			));
-		}
-		/* 料理：批量恢复心数（1-40 心）与批量效果下拉 */
-		if(category==='food'){
-			bar.appendChild(_createBatchSelect(
-				category, 'hearts',
-				'Set heart recovery on selected dishes (1-40 hearts)',
-				_getHeartsSource()
-			));
-			bar.appendChild(_createBatchSelect(
-				category, 'foodEffect',
-				'Set effect type on selected dishes',
-				Item.FOOD_EFFECTS
 			));
 		}
 
@@ -885,9 +872,9 @@ var TOTK_Batch=(function(){
 			}
 			var deleteButton=bar.querySelector('.batch-delete');
 			if(deleteButton){
-				/* 没有物品时不显示删除按钮；料理页按需求只显示「删除」不带计数 */
+				/* 没有物品时不显示删除按钮；所有分类（含料理页）统一显示「删除所选 (N)」 */
 				deleteButton.style.display=(itemCount===0)? 'none':'';
-				deleteButton.innerText=(catId==='food')? _('Delete') : _('Delete selected')+(count>0? ' ('+count+')':'');
+				deleteButton.innerText=_('Delete selected')+(count>0? ' ('+count+')':'');
 				deleteButton.disabled=(count===0);
 			}
 

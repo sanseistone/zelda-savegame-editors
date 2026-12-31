@@ -405,6 +405,8 @@ var TOTKMasterEditor=(function(){
 				});
 				get('input-file-hashes-import').addEventListener('change', function(){
 					var file=this.files && this.files[0];
+					/* 清空 input 值，保证重复选择同一哈希文件也会再次触发 change */
+					this.value='';
 					if(!file || file.size>4*1024*1024){
 						UI.alert('Invalid hashes file');
 						return;
@@ -442,10 +444,10 @@ var TOTKMasterEditor=(function(){
 					if(window.ZELDA_HASHES_CSV)
 						onHashesText(window.ZELDA_HASHES_CSV);
 					else
-						alert('Unexpected error: can\'t download master editor hashes file');
+						MarcDialogs.alert('Unexpected error: can\'t download master editor hashes file');
 				};
 				script.onerror=function(){
-					alert('Unexpected error: can\'t download master editor hashes file');
+					MarcDialogs.alert('Unexpected error: can\'t download master editor hashes file');
 				};
 				document.head.appendChild(script);
 			};
@@ -564,7 +566,7 @@ var TOTKMasterEditor=(function(){
 				.append(
 					$('<button></button>')
 						.addClass('btn')
-						.html(Locale._('Cancel'))
+						.text(Locale._('Cancel'))
 						.on('click', function(){
 							$(this).parent().parent().parent().get(0).close();
 						})
@@ -578,7 +580,7 @@ var TOTKMasterEditor=(function(){
 						.append(
 							$('<button></button>')
 								.addClass('btn')
-								.html(Locale._(buttons[i].label))
+								.text(Locale._(buttons[i].label))
 								.on('click', buttons[i].action)
 						);
 				}
@@ -586,7 +588,7 @@ var TOTKMasterEditor=(function(){
 			$('#modal-hash-editor-footer-right')
 				.append(
 					$('<button></button>')
-						.html(Locale._('Save'))
+						.text(Locale._('Save'))
 						.addClass('btn btn-primary')
 						.on('click', function(){
 							currentMini.struct.saveAll();
@@ -596,7 +598,7 @@ var TOTKMasterEditor=(function(){
 						})
 				);
 
-			$('#modal-hash-editor-header').html(modalTitle)
+			$('#modal-hash-editor-header').text(modalTitle)
 			UI.modal('hash-editor');
 		},
 		miniResetAll:function(){

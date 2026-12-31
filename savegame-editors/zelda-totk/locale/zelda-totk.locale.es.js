@@ -193,7 +193,7 @@ Locale.add('es', {
 'Critical Hit ↑':'Crítico ↑',
 'Throw ↑↑':'Alcance ↑↑',
 'Quick Shot':'Disparo rápido',
-'Arrow Shot x5':'Disparo &times;3',
+'Arrow Shot x5':'Disparo ×3',
 'Block ↑':'Bloqueo ↑',
 'Block ↑↑':'Bloqueo ↑↑',
 

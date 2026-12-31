@@ -213,10 +213,10 @@ var BOTWMasterEditor=(function(){
 					if(window.ZELDA_HASHES_CSV)
 						parseHashFile(window.ZELDA_HASHES_CSV);
 					else
-						alert('出错了：无法下载哈希文件');
+						MarcDialogs.alert(_('出错了：无法下载哈希文件'));
 				};
 				script.onerror=function(){
-					alert('出错了：无法下载哈希文件');
+					MarcDialogs.alert(_('出错了：无法下载哈希文件'));
 				};
 				document.head.appendChild(script);
 			};
@@ -290,7 +290,7 @@ var BOTWMasterEditor=(function(){
 			empty('select-page');
 			for(var i=0; i<this.nPages; i++){
 				var option=document.createElement('option');
-				option.innerHTML=i+1;
+				option.textContent=String(i+1);
 				document.getElementById('select-page').appendChild(option);
 			}
 			this.setPage(0);
@@ -324,10 +324,18 @@ var BOTWMasterEditor=(function(){
 		refreshResults:function(){
 			var filter=getValue('filters').trim();
 			var customFilter=getValue('custom-filter').trim();
+			var buildRegex=function(pattern, flags){
+				try{
+					return new RegExp(pattern, flags);
+				}catch(e){
+					/* 非法的正则表达式（如未闭合的括号）按普通文本转义后搜索，避免筛选事件抛错失效 */
+					return new RegExp(String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+				}
+			};
 			if(filter){
-				this.filterHashes(new RegExp(filter));
+				this.filterHashes(buildRegex(filter));
 			}else if(customFilter){
-				this.filterHashes(new RegExp(customFilter, 'i'));
+				this.filterHashes(buildRegex(customFilter, 'i'));
 			}else{
 				this.filterHashes(null);
 			}

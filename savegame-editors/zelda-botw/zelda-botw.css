@@ -786,6 +786,10 @@ button.no-text.with-icon:before{margin-right:0px}
 	line-height:1.8;
 	color:#333;
 }
+/* 小屏手机上弹窗不再强制 360px 最小宽度（含内边距共 390px），避免隐藏状态的弹窗把页面撑宽 */
+@media only screen and (max-width:400px){
+	.dialog{min-width:0;width:calc(100vw - 20px);box-sizing:border-box}
+}
 .dialog.active{transform:translateY(0px)}
 
 .buttons{
@@ -972,7 +976,7 @@ button.no-text.with-icon:before{margin-right:0px}
 #horse-toolbar #horse-delete-selected:disabled{background-image:none;background-color:#a33;border-color:#a41f17;opacity:.55;cursor:default}
 
 /* 右下角提示（与王国之泪一致） */
-#toasts-container{position:fixed;bottom:10px;right:10px;z-index:1000}
+#toasts-container{position:fixed;bottom:10px;right:10px;z-index:2147483000}
 #toasts-container .toast{margin-top:8px;padding:16px 32px;border-radius:3px;background-color:rgba(0,0,0,.95);color:#fff}
 
 /* 批量删除按钮：与王国之泪的红色按钮一致，禁用时保留红色并降低不透明度 */
@@ -1003,6 +1007,12 @@ button.no-text.with-icon:before{margin-right:0px}
 }
 
 /* 大师编辑器使用说明 */
+/* 大师编辑器窄屏下表格在容器内横向滚动，避免整页横向溢出 */
+.master-table-wrap{
+	width:100%;
+	overflow-x:auto;
+	-webkit-overflow-scrolling:touch;
+}
 .master-help{
 	margin:0 0 16px;
 	padding:10px 14px;
@@ -1285,6 +1295,10 @@ button.no-text.with-icon:before{margin-right:0px}
 	max-width:100%;
 	min-width:0;
 	box-sizing:border-box;
+}
+/* 平板/分屏宽度（722–961px）允许坐标组收缩，避免固定 582px 组宽横向溢出；≤721px 沿用下方折行规则 */
+@media only screen and (max-width:961px) and (min-width:722px){
+	.coord-inputs{flex:0 1 var(--coord-group-w)}
 }
 @media only screen and (max-width:721px){
 	.coord-row{flex-wrap:wrap;gap:6px}

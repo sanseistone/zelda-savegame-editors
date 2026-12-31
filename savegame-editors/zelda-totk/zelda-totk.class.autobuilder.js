@@ -427,12 +427,33 @@ AutoBuilder._t=function(key, fallback){
 	return (v===key || v==null || v==='')? fallback : v;
 };
 
+/* 只按需读取目标存储槽的 CombinedActorInfo 并解析摘要：
+   不读取 Index/CameraPos/CameraAt 等无关数组，也不为每个槽位重复遍历整段二进制数组 */
+AutoBuilder.describeStorageSlot=function(storageIndex){
+	if(typeof storageIndex!=='number' || storageIndex<0 || isNaN(storageIndex))
+		return null;
+	try{
+		var offset=SavegameEditor.Offsets && SavegameEditor.Offsets['AutoBuilder.Draft.Content.CombinedActorInfo'];
+		if(typeof offset!=='number')
+			return null;
+		var entryCount=tempFile.readU32(offset);
+		offset+=4;
+		for(var i=0; i<entryCount; i++){
+			var len=tempFile.readU32(offset);
+			offset+=4;
+			if(i===storageIndex)
+				return AutoBuilder.describeCai(tempFile.readBytes(offset, len));
+			offset+=len;
+		}
+	}catch(e){}
+	return null;
+};
 /* 某逻辑编号(0-based)的摘要；不存在返回 null */
 AutoBuilder.describeLogical=function(logicalIndex){
-	var ab=AutoBuilder.readSingle(logicalIndex);
-	if(!ab)
+	var storageIndex=AutoBuilder.getIndexByAutobuilderIndex(logicalIndex);
+	if(storageIndex===-1)
 		return null;
-	return AutoBuilder.describeCai(ab.combinedActorInfo);
+	return AutoBuilder.describeStorageSlot(storageIndex);
 };
 
 /* 重建 30 个下拉选项文本：编号 + 收藏星 + 部件摘要 / 空槽标记 */
@@ -455,7 +476,7 @@ AutoBuilder.refreshOptionLabels=function(justDeletedLogical){
 		var text=num;
 		if(storage!==-1 && favs && favs[storage])
 			text+=' ★';
-		var desc=storage!==-1? AutoBuilder.describeLogical(i) : null;
+		var desc=storage!==-1? AutoBuilder.describeStorageSlot(storage) : null;
 		if(desc && desc.total>0){
 			var top=desc.entries.slice(0,2).map(function(e){
 				return AutoBuilder.actorLabel(e.id)+'×'+e.count;
@@ -488,7 +509,11 @@ AutoBuilder.updateSelectedSummary=function(justDeletedLogical){
 		return;
 	var i=parseInt(sel.value);
 	var num=(i<9?'0':'')+(i+1);
-	var desc=AutoBuilder.describeLogical(i);
+	var storage=-1;
+	try{
+		storage=SavegameEditor.readU32Array('AutoBuilder.Draft.Content.Index').indexOf(i);
+	}catch(e){}
+	var desc=(storage!==-1)? AutoBuilder.describeStorageSlot(storage) : null;
 	box.textContent='';
 	if(!desc || desc.total===0){
 		box.textContent='# '+num+' · '+AutoBuilder._t('Empty slot','empty');

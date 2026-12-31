@@ -17,16 +17,33 @@ var Completism={
 		var count=0;
 		var offsets=SavegameEditor._getOffsetsByHashes(booleanHashes);
 		for(var i=0; i<booleanHashes.length; i++){
-			var val=tempFile.readU32(offsets[booleanHashes[i]]);
+			var offset=offsets[booleanHashes[i]];
+			if(typeof offset!=='number')
+				continue;
+			var val=tempFile.readU32(offset);
 			if(val===valueTrue)
 				count++;
 		}
 		return count;
 	},
+	_normalizeGuid:function(guid){
+		/* GUID 来自内部哈希常量，但防御性处理非法字符串/非 bigint，避免 BigInt() 抛错中断整个初始化流程 */
+		try{
+			if(typeof guid==='string')
+				guid=BigInt(guid);
+			if(typeof guid!=='bigint')
+				throw new Error('not a BigInt');
+			return guid;
+		}catch(e){
+			console.error('completism invalid guid:', guid, e);
+			return null;
+		}
+	},
 	_countGuids:function(guids){
 		var count=0;
 		for(var i=0; i<guids.length; i++){
-			if(SavegameEditor._findGuid(guids[i]))
+			var guid=this._normalizeGuid(guids[i]);
+			if(guid!==null && SavegameEditor._findGuid(guid))
 				count++;
 		}
 		return count;
@@ -142,9 +159,12 @@ var Completism={
 		var count=0;
 		var offsets=SavegameEditor._getOffsetsByHashes(booleanHashes);
 		for(var i=0; i<booleanHashes.length; i++){
-			var val=tempFile.readU32(offsets[booleanHashes[i]]);
+			var offset=offsets[booleanHashes[i]];
+			if(typeof offset!=='number')
+				continue;
+			var val=tempFile.readU32(offset);
 			if(val!==valueTrue && (!onlyWhen || val===onlyWhen)){
-				tempFile.writeU32(offsets[booleanHashes[i]], valueTrue);
+				tempFile.writeU32(offset, valueTrue);
 				count++;
 				if(limit && count===limit)
 					break;
@@ -156,8 +176,11 @@ var Completism={
 	_setGuids:function(guids, limit){
 		var count=0;
 		for(var i=0; i<guids.length; i++){
-			if(!SavegameEditor._findGuid(guids[i])){
-				SavegameEditor._addGuid(guids[i]);
+			var guid=this._normalizeGuid(guids[i]);
+			if(guid===null)
+				continue;
+			if(!SavegameEditor._findGuid(guid)){
+				SavegameEditor._addGuid(guid);
 				count++;
 				if(limit && count===limit)
 					break;
@@ -422,7 +445,9 @@ var Completism={
 		var toRemove={};
 		var changes=0;
 		for(var i=0; i<guids.length; i++){
-			var guid=typeof guids[i]==='string'? BigInt(guids[i]) : guids[i];
+			var guid=this._normalizeGuid(guids[i]);
+			if(guid===null)
+				continue;
 			if(SavegameEditor._findGuid(guid)){
 				toRemove[String(guid)]=true;
 				changes++;
@@ -472,7 +497,12 @@ var Completism={
 	},
 	resetShrinesAsFound:function(){
 		var changes=this._reset(CompletismHashes.SHRINES_FOUND);
+		/* 已通关（Clear）的神庙同样属于「已发现」，复位为 Hidden 前先统计并同步扣除对应的神庙通关证，
+		   避免通过数归零但背包中仍残留未使用的通关证 */
+		var cleared=this._reset(CompletismHashes.SHRINES_STATUS, 'Hidden', 'Clear');
+		changes+=cleared;
 		changes+=this._reset(CompletismHashes.SHRINES_STATUS, 'Hidden');
+		this._removeItemQuantity('Obj_DungeonClearSeal', cleared);
 		SavegameEditor.refreshCounterShrinesFound();
 		SavegameEditor.refreshCounterShrinesClear();
 		return this._toastReset(changes);

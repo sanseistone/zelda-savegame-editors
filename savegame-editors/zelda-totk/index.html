@@ -7,27 +7,27 @@
 	<meta name="keywords" content="html5, savegame, save, editor, hack, exploit, switch, zelda, tears of the kingdom, totk, weapon, durability, modifier, horse, epona, korok, unlocker, dlc, amiibo"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0"/>
 	<link rel="shortcut icon" href="./favicon.png"/>
-	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=22" media="all"/>
+	<link type="text/css" rel="stylesheet" href="./zelda-totk.css?version=25" media="all"/>
 	<script type="text/javascript" src="./lib/cash.min.js?version=1"></script>
 	<script type="text/javascript" src="./lib/murmurhash3js.min.js?version=1"></script>
-	<script type="text/javascript" src="../savegame-editor.js?version=3"></script>
-	<script type="text/javascript" src="./zelda-totk.js?version=38"></script>
-	<script type="text/javascript" src="./zelda-totk.locale.js?version=20"></script>
-	<script type="text/javascript" src="./zelda-totk.variables.js?version=2"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=8"></script>
+	<script type="text/javascript" src="../savegame-editor.js?version=8"></script>
+	<script type="text/javascript" src="./zelda-totk.js?version=44"></script>
+	<script type="text/javascript" src="./zelda-totk.locale.js?version=23"></script>
+	<script type="text/javascript" src="./zelda-totk.variables.js?version=4"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.pouch.js?version=9"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.item.js?version=4"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.equipment.js?version=12"></script>
 	<script defer type="text/javascript" src="./zelda-totk.class.armor.js?version=2"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.horse.js?version=3"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.horse.js?version=5"></script>
 	<script defer type="text/javascript" src="./zelda-totk.hashes.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.class.autobuilder.js?version=11"></script>
-	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=38"></script>
-	<script defer type="text/javascript" src="./zelda-totk.completism.js?version=1"></script>
+	<script defer type="text/javascript" src="./zelda-totk.class.autobuilder.js?version=12"></script>
+	<script defer type="text/javascript" src="./zelda-totk.batch.js?version=40"></script>
+	<script defer type="text/javascript" src="./zelda-totk.completism.js?version=4"></script>
 	<script defer type="text/javascript" src="./zelda-totk.coordinates.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=2"></script>
+	<script defer type="text/javascript" src="./zelda-totk.exp-calculator.js?version=3"></script>
 	<script defer type="text/javascript" src="./master-var-zh.js?version=1"></script>
-	<script defer type="text/javascript" src="./zelda-totk.master.js?version=3"></script>
-	<script src="./lib/fflate.min.js"></script>
+	<script defer type="text/javascript" src="./zelda-totk.master.js?version=5"></script>
+	<script src="./lib/fflate.min.js?version=1"></script>
 </head>
 <body>
 
@@ -468,7 +468,7 @@
 
 		<!-- MAP PINS -->
 		<h3 class="border-blue" data-translate="Map pins">Map pins</h3>
-		<div class="row mb-10">
+		<div class="row mb-10 map-pins-row">
 			<div>
 				<div id="map-pins-edit" class="container-counter clickable">
 					<span data-translate="Map pins">Map pins</span><br/>
@@ -661,6 +661,7 @@
 			<div class="text-mute">
 				<div class="mb-5" style="font-weight:bold">Share your creations via <img src="assets/octicons/octicon_link_external.svg" loading="lazy" class="octicon" /> <a href="https://www.hyruleworks.com/?content=has_blueprint" target="_blank" class="external-link">HyruleWorks</a> - a community database of builds and blueprints</div>
 				<span data-translate="Preview is possible thanks to">Preview is possible thanks to</span> <img src="assets/octicons/octicon_link_external.svg" loading="lazy" class="octicon" /> <a href="https://blehditor.ssmvc.org/" target="_blank" rel="noopener" class="external-link">McSpazzy's blueprint viewer/editor</a>
+				<div class="mb-5" style="font-size:.88em" data-translate="Preview sends the selected blueprint data to the third-party service blehditor.ssmvc.org.">Preview sends the selected blueprint data to the third-party service blehditor.ssmvc.org.</div>
 			</div>
 		</div>
 
@@ -849,9 +850,6 @@
 </div>
 
 <div id="dialog-caption" class="dialog text-center"></div>
-<div id="dialog-savegameindex" class="dialog text-center">
-	<h3 data-translate="Select save slot to edit">Select save slot to edit</h3><div id="container-savegameslots"></div>
-</div>
 
 
 <div id="toasts-container"></div>

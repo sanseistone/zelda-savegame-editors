@@ -90,7 +90,10 @@ Horse.prototype.export=function(){
 	}
 }
 Horse.prototype.refreshHtmlInputs=function(fixValues, ignoreEquipment){
-	if(fixValues){
+	/* 仅在切换马匹 ID 时套用该品种的官方默认类型/外观/马具：
+	   Pouch.updateItemRow 在任意字段编辑后都会以 fixValues=true 重算，
+	   无条件覆盖会把玩家刚改的马鞍/缰绳/鬃毛/类型改回默认值并随存档写回。 */
+	if(fixValues && this.lastInputChanged==='id'){
 		var defaultValues=Horse.DEFAULT_VALUES[this.id] || Horse.DEFAULT_VALUES['GameRomHorse'];
 		if(defaultValues.horseType)
 			this.horseType=defaultValues.horseType;

@@ -968,6 +968,7 @@ var BOTW_I18N=(function(){
 		["批量修改颜色…（先勾选）","Batch change color... (select first)"],
 		["请先勾选要修改的防具","Select the armor to modify first"],
 		["已染色 ","Dyed "],
+		["，",", "],
 		[" 件官方不可染色已跳过"," non-dyeable armor pieces skipped"],
 		["先勾选防具，再选择颜色；官方不可染色的防具会自动跳过","Select armor first, then choose a color; officially non-dyeable armor is skipped automatically"],
 		["防具补齐完成：新增 ","Armor added: "],
@@ -986,7 +987,9 @@ var BOTW_I18N=(function(){
 		["一键补齐顶级料理失败：","Failed to add all top-tier dishes: "],
 		["添加物品失败：当前分类（arrows）没有可选物品。","Failed to add item: no available items in category (arrows)."],
 		[" 个），无法继续添加。"," items), cannot add more."],
-		["存档中缺少克洛格进度数据，无法执行此操作","The savegame contains no Korok progress data; this action cannot be performed."]
+		["存档中缺少克洛格进度数据，无法执行此操作","The savegame contains no Korok progress data; this action cannot be performed."],
+		["无法下载示例存档","Unexpected error: can't download example savegame"],
+		["出错了：无法下载哈希文件","Failed to download the hashes file"]
 	]);
 
 	var _zh2en={}, _en2zh={};
@@ -1006,6 +1009,13 @@ var BOTW_I18N=(function(){
 		return _en2zh[str] || str;
 	}
 
+	function _translateSource(source){
+		var key=source.trim();
+		if(!key) return source;
+		var translated=_translate(key);
+		return translated!==key ? source.replace(key, translated) : source;
+	}
+
 	function _applyTextNodes(){
 		if(!document.body) return;
 		var walker=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
@@ -1017,11 +1027,17 @@ var BOTW_I18N=(function(){
 			var parent=node.parentElement;
 			if(parent && /^(SCRIPT|STYLE|TEXTAREA)$/.test(parent.nodeName))
 				continue;
-			var raw=node.nodeValue, key=raw.trim();
-			if(!key) continue;
-			var translated=_translate(key);
-			if(translated!==key)
-				node.nodeValue=raw.replace(key, translated);
+			var raw=node.nodeValue;
+			/* 若多个中文源文案共用同一英文译文（如「已添加 / 已在地图上添加」都译作 Added），
+			   不能直接对当前译文反复查表，否则中英往返切换后文案会互换。
+			   这里为每个文本节点记录首次出现的原文，并在节点内容未被外部改动时始终从原文重译 */
+			var source=(typeof node.__botwI18nSource==='string' && raw===node.__botwI18nOutput)
+				? node.__botwI18nSource : raw;
+			var output=_translateSource(source);
+			node.__botwI18nSource=source;
+			node.__botwI18nOutput=output;
+			if(output!==raw)
+				node.nodeValue=output;
 		}
 	}
 
@@ -1029,22 +1045,40 @@ var BOTW_I18N=(function(){
 		if(!document.body) return;
 		var elems=document.querySelectorAll('[title],[placeholder],[alt],[data-tooltip]');
 		for(var i=0; i<elems.length; i++){
+			var el=elems[i];
 			var attrs=['title','placeholder','alt','data-tooltip'];
 			for(var j=0; j<attrs.length; j++){
-				var value=elems[i].getAttribute(attrs[j]);
-				if(!value) continue;
-				var translated=_translate(value.trim());
-				if(translated!==value.trim())
-					elems[i].setAttribute(attrs[j], translated);
+				var raw=el.getAttribute(attrs[j]);
+				if(!raw) continue;
+				var srcMap=el.__botwI18nAttrSource || (el.__botwI18nAttrSource={});
+				var outMap=el.__botwI18nAttrOutput || (el.__botwI18nAttrOutput={});
+				var attr=attrs[j];
+				var source=(typeof srcMap[attr]==='string' && raw===outMap[attr]) ? srcMap[attr] : raw;
+				var output=_translateSource(source);
+				srcMap[attr]=source;
+				outMap[attr]=output;
+				if(output!==raw)
+					el.setAttribute(attr, output);
 			}
 		}
+	}
+
+	function _applyTitle(){
+		if(!document.title) return;
+		var raw=document.title;
+		var source=(typeof document.__botwI18nTitleSource==='string' && raw===document.__botwI18nTitleOutput)
+			? document.__botwI18nTitleSource : raw;
+		var output=_translateSource(source);
+		document.__botwI18nTitleSource=source;
+		document.__botwI18nTitleOutput=output;
+		if(output!==raw)
+			document.title=output;
 	}
 
 	function _applyEverything(){
 		_applyTextNodes();
 		_applyAttributes();
-		if(document.title)
-			document.title=_translate(document.title);
+		_applyTitle();
 		if(window.applySharedLibraryStrings)
 			applySharedLibraryStrings();
 	}
@@ -1060,11 +1094,24 @@ var BOTW_I18N=(function(){
 		var block=document.createElement('div');
 		block.id='container-language';
 		block.className='text-center';
-		/* 选项顺序：English 在上、中文（简体）在下；当前选中值仍由 selectEl.value=_lang 决定，与排列无关 */
-		block.innerHTML='<label for="select-language">'+_translate('语言')+'</label> <select id="select-language">'
-			+'<option value="en">English</option>'
-			+'<option value="zh">'+_translate('中文（简体）')+'</option>'
-			+'</select>';
+		/* 选项顺序：English 在上、中文（简体）在下；当前选中值仍由 selectEl.value=_lang 决定，与排列无关。
+		   用 DOM 节点搭建，译文只作为纯文本写入 */
+		var langLabel=document.createElement('label');
+		langLabel.setAttribute('for','select-language');
+		langLabel.textContent=_translate('语言');
+		block.appendChild(langLabel);
+		block.appendChild(document.createTextNode(' '));
+		var langSelect=document.createElement('select');
+		langSelect.id='select-language';
+		var optEn=document.createElement('option');
+		optEn.value='en';
+		optEn.textContent='English';
+		langSelect.appendChild(optEn);
+		var optZh=document.createElement('option');
+		optZh.value='zh';
+		optZh.textContent=_translate('中文（简体）');
+		langSelect.appendChild(optZh);
+		block.appendChild(langSelect);
 
 		var dragzone=document.getElementById('dragzone');
 		if(dragzone && dragzone.parentElement)

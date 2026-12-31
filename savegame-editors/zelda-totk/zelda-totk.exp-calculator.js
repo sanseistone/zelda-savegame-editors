@@ -18,7 +18,7 @@ const ExperienceCalculator={
 	},
 	generateHashesTextAll(){
 		var hashes=[];
-		for(actorName in this.SCALING_DATA){
+		for(var actorName in this.SCALING_DATA){
 			hashes=hashes.concat(this.generateHashesTextActor(actorName));
 		}
 		return hashes;
@@ -52,7 +52,7 @@ const ExperienceCalculator={
 
 	calculate(){
 		var totalExperience=0;
-		for(actorName in this.SCALING_DATA){
+		for(var actorName in this.SCALING_DATA){
 			// Save file variable strings
 			var hashTexts=this.generateHashesTextActor(actorName);
 			var data=SavegameEditor._readStruct(hashTexts.map(function(hashText){

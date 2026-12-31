@@ -24,6 +24,9 @@ SavegameEditor={
 	/* Constants */
 	Constants:{
 		MAX_ITEMS:420,
+		/* 官方装备栏容量：FLAGS_* / FLAGSV_* 属性数组仅按该槽位数分配（武器 20、弓 14、盾 20），
+		   清零/写回必须以此为界，不能按 MAX_ITEMS 循环，否则会越界覆盖存档其它哈希变量 */
+		EQUIPMENT_CAPACITY:{weapons:20, bows:14, shields:20},
 		STRING_SIZE:0x20,
 		STRING64_SIZE:0x80,
 
@@ -700,6 +703,9 @@ SavegameEditor={
 					if(owned[family.ids[k]]){ exists=true; break; }
 				}
 				if(exists){ skippedOwned++; return; }
+				/* 跳过已占用槽位（物品数组中可能存在的空洞不算占用） */
+				while(slot<self.Constants.MAX_ITEMS && self._loadItemName(slot)!=='')
+					slot++;
 				if(slot>=self.Constants.MAX_ITEMS){ skippedCap++; return; }
 
 				self._writeItemName(slot, family.top);
@@ -839,6 +845,8 @@ SavegameEditor={
 					skippedOwned++;
 					return;
 				}
+				while(slot<self.Constants.MAX_ITEMS && self._loadItemName(slot)!=='')
+					slot++;
 				if(slot>=self.Constants.MAX_ITEMS){
 					skippedCap++;
 					return;
@@ -897,6 +905,8 @@ SavegameEditor={
 					skippedOwned++;
 					return;
 				}
+				while(slot<self.Constants.MAX_ITEMS && self._loadItemName(slot)!=='')
+					slot++;
 				if(slot>=self.Constants.MAX_ITEMS){
 					skippedCap++;
 					return;
@@ -1075,7 +1085,7 @@ SavegameEditor={
 		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
 			var itemName=this._loadItemName(i);
 			if(!itemName)
-				break;
+				continue;
 			owned[itemName]=true;
 		}
 		for(var a=0; a<BOTW_ARROW_TYPES.length; a++){
@@ -1099,7 +1109,7 @@ SavegameEditor={
 			for(var i=0; i<this.Constants.MAX_ITEMS; i++){
 				var ownedName=this._loadItemName(i);
 				if(!ownedName)
-					break;
+					continue;
 				owned[ownedName]=true;
 			}
 
@@ -1149,7 +1159,7 @@ SavegameEditor={
 		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
 			var itemName=this._loadItemName(i);
 			if(!itemName)
-				break;
+				continue;
 			if(this._getItemCategory(itemName)===cat)
 				ownedNames[this._getItemTranslation(itemName)]=true;
 		}
@@ -1169,7 +1179,7 @@ SavegameEditor={
 		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
 			var itemName=this._loadItemName(i);
 			if(!itemName)
-				break;
+				continue;
 			owned[itemName]=true;
 			if(materialItems[itemName])
 				ownedMaterialNames[materialItems[itemName]]=true;
@@ -1345,6 +1355,10 @@ SavegameEditor={
         let col = itemCat
         let cat = col.toUpperCase()
         if(typeof this.Offsets[`FLAGS_${cat}`]!=='number' || typeof this.Offsets[`FLAGSV_${cat}`]!=='number')
+            return;
+        /* 超出官方装备栏容量的槽位没有对应的 FLAGS_ 与 FLAGSV_ 数据，直接跳过避免越界写坏其它变量 */
+        var capacity=this.Constants.EQUIPMENT_CAPACITY[col+'s'];
+        if(typeof capacity!=='number' || i<0 || i>=capacity)
             return;
         /* 新增装备：附加属性与数值恢复官方默认（无加成） */
         if(resetFlags){
@@ -1573,7 +1587,11 @@ SavegameEditor={
 			master.indeterminate=checkedCount>0 && checkedCount<visibleCount;
 		}
 		var del=document.getElementById('horse-delete-selected');
-		if(del) del.disabled=(checkedCount===0);
+		if(del){
+			del.disabled=(checkedCount===0);
+			/* 与其他分类页一致：显示已选数量，未选中时保持纯文案 */
+			del.innerText=(checkedCount>0)? _('删除所选')+' ('+checkedCount+')' : _('删除所选');
+		}
 	},
 	/* 删除勾选的登记马：清空该槽类型/名字/鞍/缰/鬃毛（与“空槽”语义一致） */
 	deleteSelectedHorses:function(){
@@ -1613,7 +1631,7 @@ SavegameEditor={
 				for(var ii=0; ii<SavegameEditor.Constants.MAX_ITEMS; ii++){
 					var itemName=SavegameEditor._loadItemName(ii);
 					if(itemName==='')
-						break;
+						continue;
 					if(SavegameEditor._isHorseTackId(itemName) && !refs[itemName])
 						unusedTack.push(itemName);
 				}
@@ -1712,7 +1730,7 @@ SavegameEditor={
 		var existing={};
 		for(var i=0;i<this.Constants.MAX_ITEMS;i++){
 			var n=this._loadItemName(i);
-			if(n==='') break;
+			if(n==='') continue;
 			existing[n]=i;
 		}
 		var self=this;
@@ -1747,7 +1765,7 @@ SavegameEditor={
 		}
 		return added;
 	},
-	/* 从共享物品数组中移除指定 ID 的物品，装备附加属性数组同步压缩（口径同 deleteSelected）。
+	/* 从共享物品数组中移除指定 ID 的物品，装备附加属性数组同步压缩。
 	   只写内存缓冲，不重建 DOM，由调用方决定是否 load() 刷新。返回实际移除件数。 */
 	_removeItemsByNames:function(names){
 		if(!names || !names.length || !tempFile)
@@ -1756,67 +1774,9 @@ SavegameEditor={
 		names.forEach(function(n){ if(n) remove[n]=true; });
 		this._flushToBuffer();
 
-		var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
-		var modifiers={weapons:[], bows:[], shields:[]};
-		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
-			var equipmentName=this._loadItemName(i);
-			if(equipmentName==='')
-				break;
-			var equipmentCat=this._getEquipmentCategory(equipmentName);
-			if(!equipmentCat)
-				continue;
-			var key=flagKeys[equipmentCat];
-			var p=modifiers[equipmentCat].length;
-			modifiers[equipmentCat].push({
-				flag:tempFile.readU32(this.Offsets['FLAGS_'+key]+p*8),
-				value:tempFile.readU32(this.Offsets['FLAGSV_'+key]+p*8)
-			});
-		}
-
-		var items=[], counters={weapons:0, bows:0, shields:0};
-		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
-			var name=this._loadItemName(i);
-			if(name==='')
-				break;
-			var item={
-				name:name,
-				quantity:tempFile.readU32(this._getItemQuantityOffset(i))
-			};
-			var equipmentCat=this._getEquipmentCategory(name);
-			if(equipmentCat && modifiers[equipmentCat][counters[equipmentCat]]){
-				item.flag=modifiers[equipmentCat][counters[equipmentCat]].flag;
-				item.flagValue=modifiers[equipmentCat][counters[equipmentCat]].value;
-			}
-			if(equipmentCat)
-				counters[equipmentCat]++;
-			items.push(item);
-		}
-
+		var items=this._collectItemsSnapshot();
 		var remaining=items.filter(function(it){ return !remove[it.name]; });
-		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
-			this._writeItemName(i, '');
-			tempFile.writeU32(this._getItemQuantityOffset(i), 0);
-		}
-		['weapons','bows','shields'].forEach(function(cat){
-			var fk=flagKeys[cat];
-			for(var p=0; p<SavegameEditor.Constants.MAX_ITEMS; p++){
-				tempFile.writeU32(SavegameEditor.Offsets['FLAGS_'+fk]+p*8, 0);
-				tempFile.writeU32(SavegameEditor.Offsets['FLAGSV_'+fk]+p*8, 0);
-			}
-		});
-		var positions={weapons:0, bows:0, shields:0};
-		for(var i=0; i<remaining.length; i++){
-			var it=remaining[i];
-			this._writeItemName(i, it.name);
-			tempFile.writeU32(this._getItemQuantityOffset(i), it.quantity);
-			var ec=this._getEquipmentCategory(it.name);
-			if(it.flag!==undefined && ec){
-				var fk=flagKeys[ec];
-				var pos=positions[ec]++;
-				tempFile.writeU32(this.Offsets['FLAGS_'+fk]+pos*8, it.flag);
-				tempFile.writeU32(this.Offsets['FLAGSV_'+fk]+pos*8, it.flagValue);
-			}
-		}
+		this._rewriteItems(remaining);
 		return items.length-remaining.length;
 	},
 	/* 某件鞍/韁被删除后：清空 5 个马槽中对它的选择（缓冲字段+下拉），返回清空的槽位数 */
@@ -2159,6 +2119,9 @@ SavegameEditor={
 			var modifierSlots=Object.keys(modifierSlotMap[modifierColumn+'s']).map(Number).sort(function(a,b){return a-b;});
 			for(var k=0; k<modifierSlots.length; k++){
 				var i=modifierSlotMap[modifierColumn+'s'][modifierSlots[k]];
+				/* 超出官方装备栏容量的槽位没有对应的 FLAGS_ 与 FLAGSV_ 数据，不渲染附加属性输入框 */
+				if(i>=(this.Constants.EQUIPMENT_CAPACITY[modifierColumn+'s']||0))
+					continue;
 				var modifier=tempFile.readU32(this.Offsets['FLAGS_'+modifierColumn.toUpperCase()]+i*8);
 				var modifierSelect=select('modifier-'+modifierColumn+'s-'+i, BOTW_Data.MODIFIERS.concat({value:modifier,name:this._toHexInt(modifier)}));
 				modifierSelect.value=modifier;
@@ -2221,8 +2184,13 @@ SavegameEditor={
 
 	/* save function：只把界面修改写回内存缓冲。
 	   文件下载由公共 saveChanges() 统一调用 tempFile.save()；
-	   此处不能再调一次，否则点一次“保存更改”会触发两次下载/两个保存框 */
+	   此处不能再调一次，否则点一次“保存更改”会触发两次下载/两个保存框。
+	   在大师编辑器页签保存时跳过主界面回写：进入大师编辑器前已把主界面修改 flush 到缓冲，
+	   大师编辑器的修改直接写入缓冲；此处若再按主界面 DOM 旧值回写会覆盖大师修改
+	   （如 CurrentRupee/StaminaMax/PorchItem* 等与主界面重叠的哈希） */
 	save:function(){
+		if(currentTab==='master')
+			return;
 		this._flushToBuffer();
 	},
 	/* 把界面上的所有修改写入内存中的存档数据（不下载） */
@@ -2271,16 +2239,17 @@ SavegameEditor={
 				tempFile.writeU32(this._getItemQuantityOffset(itemIndex), getValue('item'+itemIndex));
 		}
 
-		/* modifiers */
-		for(var i=0; document.getElementById('select-modifier-weapons-'+i); i++){
+		/* modifiers：仅写回官方容量内的槽位，避免异常/Mod 存档多出的输入框越界写坏其它变量 */
+		var equipmentCapacity=this.Constants.EQUIPMENT_CAPACITY;
+		for(var i=0; i<equipmentCapacity.weapons && document.getElementById('select-modifier-weapons-'+i); i++){
 			tempFile.writeU32(this.Offsets.FLAGS_WEAPON+i*8, getValue('modifier-weapons-'+i));
 			tempFile.writeU32(this.Offsets.FLAGSV_WEAPON+i*8, getValue('modifier-weapons-value-'+i));
 		}
-		for(var i=0; document.getElementById('select-modifier-bows-'+i); i++){
+		for(var i=0; i<equipmentCapacity.bows && document.getElementById('select-modifier-bows-'+i); i++){
 			tempFile.writeU32(this.Offsets.FLAGS_BOW+i*8, getValue('modifier-bows-'+i));
 			tempFile.writeU32(this.Offsets.FLAGSV_BOW+i*8, getValue('modifier-bows-value-'+i));
 		}
-		for(var i=0; document.getElementById('select-modifier-shields-'+i); i++){
+		for(var i=0; i<equipmentCapacity.shields && document.getElementById('select-modifier-shields-'+i); i++){
 			tempFile.writeU32(this.Offsets.FLAGS_SHIELD+i*8, getValue('modifier-shields-'+i));
 			tempFile.writeU32(this.Offsets.FLAGSV_SHIELD+i*8, getValue('modifier-shields-value-'+i));
 		}
@@ -2679,6 +2648,71 @@ SavegameEditor={
 		this._restoreItemSelection(indexes);
 		this.showToast(_('已升级 ')+changed+_(' 件防具'));
 	},
+	/* 按槽位升序收集全部非空物品及对应装备附加属性；与 load() 一致容忍中间空洞
+	   （连续 32 个空槽才停止扫描），FLAGS/FLAGSV 序号按分类出现顺序计数 */
+	_collectItemsSnapshot:function(){
+		var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
+		var counters={weapons:0, bows:0, shields:0};
+		var items=[], emptyStreak=0;
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			var name=this._loadItemName(i);
+			if(name===''){
+				if(++emptyStreak>=32)
+					break;
+				continue;
+			}
+			emptyStreak=0;
+			var item={
+				slot:i,
+				name:name,
+				quantity:tempFile.readU32(this._getItemQuantityOffset(i))
+			};
+			var cat=this._getEquipmentCategory(name);
+			if(cat){
+				var key=flagKeys[cat];
+				var p=counters[cat]++;
+				if(p<this.Constants.EQUIPMENT_CAPACITY[cat]){
+					item.flag=tempFile.readU32(this.Offsets['FLAGS_'+key]+p*8);
+					item.flagValue=tempFile.readU32(this.Offsets['FLAGSV_'+key]+p*8);
+				}
+			}
+			items.push(item);
+		}
+		return items;
+	},
+	/* 清空物品数组（含各分类附加属性）后把 items 从槽位 0 起紧凑写回，
+	   装备附加属性按分类出现顺序重新编号；用于删除/复制/批量移除后避免留下空洞与错位 */
+	_rewriteItems:function(items){
+		var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
+		for(var i=0; i<this.Constants.MAX_ITEMS; i++){
+			this._writeItemName(i, '');
+			tempFile.writeU32(this._getItemQuantityOffset(i), 0);
+		}
+		var self=this;
+		['weapons','bows','shields'].forEach(function(cat){
+			var key=flagKeys[cat];
+			var capacity=self.Constants.EQUIPMENT_CAPACITY[cat];
+			for(var p=0; p<capacity; p++){
+				tempFile.writeU32(self.Offsets['FLAGS_'+key]+p*8, 0);
+				tempFile.writeU32(self.Offsets['FLAGSV_'+key]+p*8, 0);
+			}
+		});
+		var positions={weapons:0, bows:0, shields:0};
+		for(var i=0; i<items.length && i<this.Constants.MAX_ITEMS; i++){
+			var item=items[i];
+			this._writeItemName(i, item.name);
+			tempFile.writeU32(this._getItemQuantityOffset(i), item.quantity);
+			var cat=this._getEquipmentCategory(item.name);
+			if(cat){
+				var key=flagKeys[cat];
+				var p=positions[cat]++;
+				if(p>=this.Constants.EQUIPMENT_CAPACITY[cat])
+					continue;
+				tempFile.writeU32(this.Offsets['FLAGS_'+key]+p*8, item.flag || 0);
+				tempFile.writeU32(this.Offsets['FLAGSV_'+key]+p*8, item.flagValue || 0);
+			}
+		}
+	},
 	deleteSelected:function(cat){
 		cat=cat || currentTab;
 		var indexes=this._getSelectedItemIndexes(cat);
@@ -2689,90 +2723,24 @@ SavegameEditor={
 		MarcDialogs.confirm(_('确定删除所选的 ')+indexes.length+_(' 件物品吗？'), function(){
 			self._flushToBuffer();
 
-			var flagKeys={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'};
-
-			/* 读取附加属性（只统计真实装备；箭矢虽然位于 bows 页，但没有属性槽） */
-			var modifiers={weapons:[], bows:[], shields:[]};
-			for(var i=0; i<self.Constants.MAX_ITEMS; i++){
-				var equipmentName=self._loadItemName(i);
-				if(equipmentName==='')
-					break;
-				var equipmentCat=self._getEquipmentCategory(equipmentName);
-				if(!equipmentCat)
-					continue;
-				var key=flagKeys[equipmentCat];
-				var p=modifiers[equipmentCat].length;
-				modifiers[equipmentCat].push({
-					flag:tempFile.readU32(self.Offsets['FLAGS_'+key]+p*8),
-					value:tempFile.readU32(self.Offsets['FLAGSV_'+key]+p*8)
-				});
-			}
-
-			/* 收集物品（含附加属性） */
-			var items=[], counters={weapons:0, bows:0, shields:0};
-			for(var i=0; i<self.Constants.MAX_ITEMS; i++){
-				var name=self._loadItemName(i);
-				if(name==='')
-					break;
-				var item={
-					name:name,
-					quantity:tempFile.readU32(self._getItemQuantityOffset(i))
-				};
-				var equipmentCat=self._getEquipmentCategory(name);
-				if(equipmentCat && modifiers[equipmentCat][counters[equipmentCat]]){
-					item.flag=modifiers[equipmentCat][counters[equipmentCat]].flag;
-					item.flagValue=modifiers[equipmentCat][counters[equipmentCat]].value;
-				}
-				if(equipmentCat)
-					counters[equipmentCat]++;
-				items.push(item);
-			}
-
-			/* 记录被删物品中的鞍/韁：删除后需清空马匹槽里的对应选择（马匹保留） */
-			var removedTackNames=indexes.map(function(idx){
-				return items[idx] && self._isHorseTackId(items[idx].name)? items[idx].name : null;
-			}).filter(Boolean);
-
-			var remaining=[];
+			/* 以槽位号匹配选中项（DOM 行号即槽位号，中间允许空洞） */
+			var items=self._collectItemsSnapshot();
+			var removedTackNames=[], remaining=[];
 			for(var i=0; i<items.length; i++){
-				if(indexes.indexOf(i)===-1)
+				if(indexes.indexOf(items[i].slot)!==-1){
+					if(self._isHorseTackId(items[i].name))
+						removedTackNames.push(items[i].name);
+				}else{
 					remaining.push(items[i]);
-			}
-
-			/* 清空 */
-			for(var i=0; i<self.Constants.MAX_ITEMS; i++){
-				self._writeItemName(i, '');
-				tempFile.writeU32(self._getItemQuantityOffset(i), 0);
-			}
-			['weapons','bows','shields'].forEach(function(cat){
-				var key=flagKeys[cat];
-				for(var p=0; p<self.Constants.MAX_ITEMS; p++){
-					tempFile.writeU32(self.Offsets['FLAGS_'+key]+p*8, 0);
-					tempFile.writeU32(self.Offsets['FLAGSV_'+key]+p*8, 0);
-				}
-			});
-
-			/* 写回剩余物品 */
-			var positions={weapons:0, bows:0, shields:0};
-			for(var i=0; i<remaining.length; i++){
-				var item=remaining[i];
-				self._writeItemName(i, item.name);
-				tempFile.writeU32(self._getItemQuantityOffset(i), item.quantity);
-
-				var equipmentCat=self._getEquipmentCategory(item.name);
-				if(item.flag!==undefined && equipmentCat){
-					var key=flagKeys[equipmentCat];
-					var p=positions[equipmentCat]++;
-					tempFile.writeU32(self.Offsets['FLAGS_'+key]+p*8, item.flag);
-					tempFile.writeU32(self.Offsets['FLAGSV_'+key]+p*8, item.flagValue);
 				}
 			}
+			self._rewriteItems(remaining);
 
 			var tab=currentTab;
 			MarcDialogs.close();
 			self.load();
 			showTab(tab);
-				self.onRowSelectChange(cat);
+			self.onRowSelectChange(cat);
 			/* 鞍/韁物品被删：清空所有马匹上对它的选择（load 已重建，这里直接改缓冲+下拉） */
 			removedTackNames.forEach(function(tackName){
 				try{ self._clearHorseRefsToTack(tackName); }catch(e){ console.error(e); }
@@ -2835,7 +2803,7 @@ SavegameEditor={
 		if(durability && typeof durability.maxValue==='number')
 			durability.value=durability.maxValue;
 	},
-	/* 复制武器/弓/盾：在物品数组末尾第一个空槽写入同名装备，
+	/* 复制武器/弓/盾：在物品列表末尾追加同名装备，
 	   连同耐久值与该分类的附加属性（FLAGS/FLAGSV）一起拷贝，随后整体重载列表 */
 	duplicateItem:function(i){
 		this._closeRowMenus();
@@ -2850,30 +2818,25 @@ SavegameEditor={
 		/* 先把界面上尚未写回的修改（耐久/附加属性等）同步进内存 */
 		this._flushToBuffer();
 
-		/* 名称数组连续存放，第一个空槽即追加位置（游戏要求无空洞） */
-		var total=0;
-		while(total<this.Constants.MAX_ITEMS && this._loadItemName(total)!=='')
-			total++;
-		if(total>=this.Constants.MAX_ITEMS){
+		var items=this._collectItemsSnapshot();
+		if(items.length>=this.Constants.MAX_ITEMS){
 			this.showToast(_('物品栏已满，无法复制'));
 			return;
 		}
-
-		/* 附加属性数组按分类各自顺序编号，序号=全局物品序列中该分类出现的次数 */
-		var srcPos=0, dstPos=0;
-		for(var j=0;j<total;j++){
-			if(this._getEquipmentCategory(this._loadItemName(j))===cat){
-				if(j<i)
-					srcPos++;
-				dstPos++;
-			}
+		var srcSlot=-1;
+		for(var j=0; j<items.length; j++){
+			if(items[j].slot===i){ srcSlot=j; break; }
 		}
-
-		var dest=total;
-		this._writeItemName(dest, name);
-		tempFile.writeU32(this._getItemQuantityOffset(dest), tempFile.readU32(this._getItemQuantityOffset(i)));
-		tempFile.writeU32(this.Offsets['FLAGS_'+flagKey]+dstPos*8, tempFile.readU32(this.Offsets['FLAGS_'+flagKey]+srcPos*8));
-		tempFile.writeU32(this.Offsets['FLAGSV_'+flagKey]+dstPos*8, tempFile.readU32(this.Offsets['FLAGSV_'+flagKey]+srcPos*8));
+		if(srcSlot===-1)
+			return;
+		var src=items[srcSlot];
+		items.push({
+			name:src.name,
+			quantity:src.quantity,
+			flag:src.flag,
+			flagValue:src.flagValue
+		});
+		this._rewriteItems(items);
 
 		var tab=currentTab;
 		this.load();
@@ -2886,52 +2849,18 @@ SavegameEditor={
 		MarcDialogs.confirm(_('确定删除这件物品吗？'), function(){
 			self._flushToBuffer();
 
-			var total=0;
-			while(total<self.Constants.MAX_ITEMS && self._loadItemName(total)!=='')
-				total++;
-			if(total===0){
+			var items=self._collectItemsSnapshot();
+			var pos=-1;
+			for(var j=0; j<items.length; j++){
+				if(items[j].slot===i){ pos=j; break; }
+			}
+			if(pos===-1){
 				MarcDialogs.close();
 				return;
 			}
-
-			/* 先记录被删物品与其真实装备槽位；名称前移后再读取就变成后一件物品了 */
-			var removedName=self._loadItemName(i);
-			var removedCat=self._getEquipmentCategory(removedName);
-			var flagKey={weapons:'WEAPON', bows:'BOW', shields:'SHIELD'}[removedCat];
-			var rowEl=self._getItemRowElement(i);
-			var equipmentPosition=-1, equipmentCount=0;
-			if(flagKey && rowEl){
-				var container=document.getElementById('container-'+removedCat);
-				var rows=container? container.querySelectorAll('.row-items') : [];
-				for(var r=0; r<rows.length; r++){
-					var nameEl=rows[r].querySelector('.item-name');
-					if(!nameEl)
-						continue;
-					var rowItemIndex=parseInt(nameEl.id.replace('item-name',''),10);
-					if(self._getEquipmentCategory(self._loadItemName(rowItemIndex))!==removedCat)
-						continue;
-					if(rows[r]===rowEl)
-						equipmentPosition=equipmentCount;
-					equipmentCount++;
-				}
-			}
-
-			/* 后面的物品依次前移，避免存档出现空位 */
-			for(var j=i; j<total-1; j++){
-				self._writeItemName(j, self._loadItemName(j+1));
-				tempFile.writeU32(self._getItemQuantityOffset(j), tempFile.readU32(self._getItemQuantityOffset(j+1)));
-			}
-			if(flagKey && equipmentPosition>=0){
-				for(var j=equipmentPosition; j<equipmentCount-1; j++){
-					tempFile.writeU32(self.Offsets['FLAGS_'+flagKey]+j*8, tempFile.readU32(self.Offsets['FLAGS_'+flagKey]+(j+1)*8));
-					tempFile.writeU32(self.Offsets['FLAGSV_'+flagKey]+j*8, tempFile.readU32(self.Offsets['FLAGSV_'+flagKey]+(j+1)*8));
-				}
-				tempFile.writeU32(self.Offsets['FLAGS_'+flagKey]+(equipmentCount-1)*8, 0);
-				tempFile.writeU32(self.Offsets['FLAGSV_'+flagKey]+(equipmentCount-1)*8, 0);
-			}
-
-			self._writeItemName(total-1, '');
-			tempFile.writeU32(self._getItemQuantityOffset(total-1), 0);
+			var removedName=items[pos].name;
+			items.splice(pos,1);
+			self._rewriteItems(items);
 
 			var tab=currentTab;
 			MarcDialogs.close();
@@ -2956,6 +2885,11 @@ var availableTabs=['home','weapons','bows','shields','clothes','materials','food
 var currentTab;
 var lastAddedItemIndex={};
 function showTab(newTab){
+	var previousTab=currentTab;
+	/* 进入大师编辑器前先把主界面尚未保存的修改写入内存缓冲，避免大师编辑器读到旧值 */
+	if(newTab==='master' && previousTab && previousTab!=='master' && typeof tempFile!=='undefined' && tempFile && tempFile._u8array && typeof SavegameEditor._flushToBuffer==='function'){
+		try{ SavegameEditor._flushToBuffer(); }catch(e){ console.error('BOTW flush before master error:', e); }
+	}
 	currentTab=newTab;
 	for(var i=0; i<availableTabs.length; i++){
 		document.getElementById('tab-button-'+availableTabs[i]).className=currentTab===availableTabs[i]?'tab-button active':'tab-button';
@@ -3011,6 +2945,19 @@ function showTab(newTab){
 		SavegameEditor.onRowSelectChange();
 	if(newTab==='bows' && SavegameEditor.onRowSelectChange)
 		SavegameEditor.onRowSelectChange('arrows');
+
+	/* 离开大师编辑器时按内存缓冲重新加载主界面：大师编辑器的修改直接写入缓冲，
+	   主界面 DOM 仍是旧值，若直接保存会被旧界面值覆盖 */
+	if(previousTab==='master' && newTab!=='master' && typeof tempFile!=='undefined' && tempFile && tempFile._u8array){
+		try{
+			SavegameEditor.load();
+		}catch(e){
+			console.error('BOTW reload after master error:', e);
+		}
+		if(newTab!=='home')
+			showTab(newTab);
+		return;
+	}
 
 	if(newTab==='master'){
 		if(BOTWMasterEditor.isLoaded())
@@ -3743,12 +3690,32 @@ function loadMasterMode(){
 /* 界面语言：公共库动态生成的界面元素与弹窗文案 */
 function applySharedLibraryStrings(){
 	var dragMessage=document.getElementById('dragzone-message');
-	if(dragMessage)
-		dragMessage.innerHTML='<button class="close" onclick="document.getElementById(\'file-load\').click()"><i class="icon disk"></i> '+_('浏览')+' '+getSavegameAllNames()+'</button> '+_('或将文件拖到这里');
+	if(dragMessage){
+		/* 用 DOM 节点拼接而不是 innerHTML：译文只作为纯文本写入，避免被当作 HTML 解析 */
+		dragMessage.textContent='';
+		var browseButton=document.createElement('button');
+		browseButton.className='close';
+		browseButton.addEventListener('click', function(){
+			var fileInput=document.getElementById('file-load');
+			if(fileInput)
+				fileInput.click();
+		}, false);
+		var diskIcon=document.createElement('i');
+		diskIcon.className='icon disk';
+		browseButton.appendChild(diskIcon);
+		browseButton.appendChild(document.createTextNode(' '+_('浏览')+' '+getSavegameAllNames()));
+		dragMessage.appendChild(browseButton);
+		dragMessage.appendChild(document.createTextNode(' '+_('或将文件拖到这里')));
+	}
 
 	var demoMessage=document.getElementById('demo');
-	if(demoMessage)
-		demoMessage.innerHTML=_('想试试看吗？')+'<u>'+_('使用示例存档')+'</u>';
+	if(demoMessage){
+		demoMessage.textContent='';
+		demoMessage.appendChild(document.createTextNode(_('想试试看吗？')));
+		var demoUnderline=document.createElement('u');
+		demoUnderline.textContent=_('使用示例存档');
+		demoMessage.appendChild(demoUnderline);
+	}
 
 	var warningDialog=document.getElementById('dialog-warning');
 	if(warningDialog){
@@ -3756,7 +3723,7 @@ function applySharedLibraryStrings(){
 			warningDialog.firstChild.nodeValue=_('本工具使用风险自负。使用即表示你需自行承担任何数据丢失的责任。');
 		var understandButton=warningDialog.getElementsByTagName('button')[0];
 		if(understandButton)
-			understandButton.innerHTML=_('我明白了');
+			understandButton.textContent=_('我明白了');
 	}
 }
 
@@ -3786,7 +3753,7 @@ window.addEventListener('load', function(){
 			if(dialog){
 				var button=dialog.querySelector('.buttons button');
 				if(button)
-					button.innerHTML=_('接受');
+					button.textContent=_('接受');
 			}
 			return result;
 		};
@@ -3798,9 +3765,9 @@ window.addEventListener('load', function(){
 			if(dialog){
 				var buttons=dialog.querySelectorAll('.buttons button');
 				if(buttons[0])
-					buttons[0].innerHTML=_('接受');
+					buttons[0].textContent=_('接受');
 				if(buttons[1])
-					buttons[1].innerHTML=_('取消');
+					buttons[1].textContent=_('取消');
 			}
 			return result;
 		};

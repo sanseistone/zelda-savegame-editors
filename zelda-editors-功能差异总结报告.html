@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>塞尔达存档编辑器 · 相对原版的功能差异与增强（总结）</title>
+<style>
+  :root{
+    --bg:#0f1512; --panel:#16201b; --panel2:#1b2620; --line:#2b3a31;
+    --text:#e8efe9; --mute:#9fb3a7; --accent:#c8ac5a; --green:#2ba46b; --blue:#53b7e8; --red:#e2695c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:36px 24px 72px;
+    font:14.5px/1.72 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1100px 520px at 12% -10%, #1c2b23 0%, transparent 60%),
+      radial-gradient(800px 440px at 100% 0%, #241f16 0%, transparent 55%),
+      var(--bg);
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+  header.hero{
+    border:1px solid var(--line); border-radius:14px; padding:24px 28px;
+    background:linear-gradient(160deg,rgba(200,172,90,.10),rgba(43,164,107,.06) 45%,transparent);
+  }
+  h1{margin:0 0 6px;font-size:24px;letter-spacing:.4px}
+  .sub{color:var(--mute);font-size:13px}
+  .badges{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mute);background:rgba(0,0,0,.25)}
+  .badge b{color:var(--accent);font-weight:600}
+  h2{margin:34px 0 10px;font-size:18px;display:flex;align-items:center;gap:10px}
+  h2:before{content:"";width:6px;height:17px;border-radius:2px;background:var(--accent)}
+  h2 .en{font-size:12px;color:var(--mute);font-weight:400}
+  p.lead{margin:6px 0 14px;color:var(--mute);font-size:13.5px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  thead th{background:var(--panel2);text-align:left;padding:9px 13px;font-weight:600;color:#dfe9e2;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody td{padding:10px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even){background:rgba(255,255,255,.015)}
+  td.scope{white-space:nowrap;color:#f2e6c4;font-weight:600;width:70px}
+  td.k{white-space:nowrap;color:#dff2e5;font-weight:600;width:170px}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-right:5px;vertical-align:1px}
+  .t-new{background:rgba(43,164,107,.18);color:#7fd8ab;border:1px solid rgba(43,164,107,.35)}
+  .t-chg{background:rgba(83,183,232,.15);color:#8fd3f2;border:1px solid rgba(83,183,232,.35)}
+  .t-fix{background:rgba(200,172,90,.16);color:#e8d391;border:1px solid rgba(200,172,90,.35)}
+  .t-uni{background:rgba(180,150,220,.16);color:#cfb6f0;border:1px solid rgba(180,150,220,.35)}
+  code{background:rgba(255,255,255,.07);padding:1px 5px;border-radius:5px;font-size:12px}
+  footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>塞尔达存档编辑器 · 相对原版的功能差异与增强</h1>
+  <div class="sub">原版＝上游 marcrobledo/savegame-editors（zelda-botw / zelda-totk 未修改状态）　⇄　本项目＝当前工作副本</div>
+  <div class="badges">
+    <span class="badge">覆盖项目：<b>旷野之息 BOTW + 王国之泪 TOTK</b></span>
+    <span class="badge">汇总维度：<b>8 个功能域</b></span>
+    <span class="badge">标签：<b>新增 / 改进 / 修复 / 两作统一</b></span>
+  </div>
+</header>
+
+<h2>一、界面本地化与双语覆盖 <span class="en">Localization</span></h2>
+<p class="lead">原版仅英文界面；本项目实现全界面中文并补齐中英词库一一对应。</p>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">全界面中文化</td><td><span class="tag t-new">新增</span>启动页、选项卡、按钮、表头、弹窗、Toast、提示文案、地图标记编辑器字段与枚举、履历积分 65 种敌人 × 5 项统计全部支持简体 / 繁体中文，切换即时生效</td></tr>
+    <tr><td class="scope">两作</td><td class="k">标签页标题随语言</td><td><span class="tag t-new">新增</span>浏览器标签页标题随中 / 英文切换并持久化；默认英文显示英文标题</td></tr>
+    <tr><td class="scope">两作</td><td class="k">中英词库完整对应</td><td><span class="tag t-chg">改进</span>补齐自定义新增功能的全部英文译文（英文模式 0 中文残留），简体与英文词典键一一对应；风险提示弹窗中文化、按钮样式统一</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">语言切换往返一致</td><td><span class="tag t-fix">修复</span>元素记录原始源文案并从源重译（内容未被外部修改时），中英反复切换后不再出现共用同一英文译文的文案错配</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">下拉物品名 100% 中文</td><td><span class="tag t-new">新增</span>补齐 107 项未译物品 ID（武器 13、弓 5、盾 9、防具 4、材料 64、料理 1、重要物品 10、马匹 1），1472 个目录 ID 在简体中文下全部显示中文名，不再残留英文 ID</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">地图下拉与马种译名</td><td><span class="tag t-new">新增</span>地图选项文案中文翻译而保留原始 value；24 种通用野生马补「普通马 NN / Horse NN」中英编号标签；名称卡品种名随语言刷新</td></tr>
+  </tbody>
+</table>
+
+<h2>二、数值范围与游戏语义对齐 <span class="en">Numeric Semantics</span></h2>
+<p class="lead">原版数值上限与游戏实际不符、部分字段禁用；本项目按游戏上限与存档语义重新定义。</p>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">耐久与余料上限</td><td><span class="tag t-chg">改进</span>耐久与附加数值上限放宽到 <code>6553500</code>；TOTK 原禁用的两个余料耐久输入框改为可编辑并放宽到 6553500，选 / 换余料时自动填默认最大值，清空回到 0 / −1；每行下方给出可修改范围说明</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">重要物品真实上限</td><td><span class="tag t-chg">改进</span>唯一物品固定 1 且不可编辑；贤者遗志 20、祝福之光 152、魔犹伊 147、克洛格果实 1000、传送标记 3、残旧地图 31、设计图石板 12、依盖队设计图 34、矿石 / 结晶 / 魄 999999；驿站点数改为可编辑（999999）并与首页双向联动</td></tr>
+    <tr><td class="scope">两作</td><td class="k">最大心 / 最大精力约束</td><td><span class="tag t-chg">改进</span>最大心下拉最小 3 颗心并抬升异常存档值；两作「最大化」将精力限定为 3 圈，BOTW 新增「*无限」与 TOTK 一致的手动可选项（不参与一键最大化）</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">游玩时长显示</td><td><span class="tag t-chg">改进</span>由只读输入框改为纯数值显示并上移至版本号下方，与右缘对齐</td></tr>
+  </tbody>
+</table>
+
+<h2>三、快捷操作与批量工具 <span class="en">Batch &amp; One-Click Tools</span></h2>
+<p class="lead">原版以逐项手动编辑为主；本项目补齐按行快捷按钮、成套耐久工具、批量状态与唯一性保护。</p>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">首页数值按行最大化 / 初始化</td><td><span class="tag t-new">新增</span>卢比、心心、精力、电池、驿站点数、袋大小（BOTW 另含魔币、英杰技能次数）每行独立「最大化 / 初始化」按钮，只影响对应字段并触发联动校验；各卡片「解锁全部 / 初始化」成对操作</td></tr>
+    <tr><td class="scope">两作</td><td class="k">耐久三按钮</td><td><span class="tag t-new">新增</span>「修复耐久度 / 恢复默认耐久度 / 最大化耐久度」；修复只补至默认值不压低、不触碰特性框；最大化同时拉满余料两值；新增装备自动填官方默认耐久；BOTW 修复语义定稿为 <code>min(默认耐久 + 页面数值, 上限)</code> 且不降当前值</td></tr>
+    <tr><td class="scope">两作</td><td class="k">全选 / 三态批量按钮 / Toast</td><td><span class="tag t-new">新增</span>所有列表统一「全选 / 取消全选」；批量按钮按空列表 / 未勾选 / 勾选三态显隐与启停，删除按钮置末并显示选中数（含 TOTK 料理工具条与 BOTW 马匹工具条）；升级、修复后保留勾选；操作后右下角 Toast 报告实际修改数量（含 0），且层级置于吸底工具条之上</td></tr>
+    <tr><td class="scope">两作</td><td class="k">满额自动禁用</td><td><span class="tag t-new">新增</span>「一键最大化数值」在勾选物品全部已达上限时灰显禁用并附提示；一键补齐 / 普通添加在目录项全部拥有后禁用并显示「已全部添加」，删除后恢复；完成度按钮满额自动显示「初始化」并禁用标记按钮</td></tr>
+    <tr><td class="scope">两作</td><td class="k">防具一键满级</td><td><span class="tag t-new">新增</span>「升级全部」一键升到最高等级，已满级不计入，重复点击提示修改 0 件</td></tr>
+    <tr><td class="scope">两作</td><td class="k">唯一物品 / 技能排他</td><td><span class="tag t-new">新增</span>唯一重要物品与同组英杰技能（普通 / 加强版互斥）在下拉中禁用已拥有项，添加时静默跳过，可叠加物品不受影响；BOTW 英雄技能升级 / 降级按钮常驻对应行内可来回切换</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">装备行菜单与整装复制</td><td><span class="tag t-chg">改进</span>行菜单提供修复耐久、无限耐久、整装备复制与删除；复制连同名称、当前耐久、附加属性类型与数值写入真实装备属性槽</td></tr>
+  </tbody>
+</table>
+
+<h2>四、完成度与地图标记 <span class="en">Completionism &amp; Map Pins</span></h2>
+<p class="lead">原版只有零散统计或单一批量入口；本项目将两作统一为卡片式进度管理，并打通标记与图钉数据。</p>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">卡片式完成度</td><td><span class="tag t-new">新增</span>BOTW 由零散行重构为与 TOTK 一致的 3 列铺满卡片（进度条 + 成对「解锁全部 / 初始化」+ 底部「在地图上标记 / 取消标记」）；TOTK 21 张卡片统一三层结构并补齐 25 个 reset 方法，初始化同步回退关联钥匙物品数量</td></tr>
+    <tr><td class="scope">两作</td><td class="k">解锁与标记联动</td><td><span class="tag t-new">新增</span>点击「解锁全部」自动撤销该分类已放置图钉并禁用标记按钮，初始化后恢复；标记与取消标记按坐标 + 图标精确增删，取消单次 50 个批量上限；加载已完成存档即显示「初始化」</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">遗漏点标记方向与复位回退</td><td><span class="tag t-fix">修复</span>神庙 / 树根「标记遗漏点」改为标记尚未通关 / 未点亮项（此前会标记已完成项）；初始化神庙「已发现」时同步从袋中扣减对应 <code>Obj_DungeonClearSeal</code> 数量；锁型 GUID 数组对畸形值容错，不再中断初始化</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">地图标记子编辑器隔离</td><td><span class="tag t-fix">修复</span>打开大师页签的地图标记子编辑器前先 flush 主界面待保存的标记修改；保存后只刷新计数，不再从缓冲整组回读覆盖主界面标记</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">完成度与履历区块</td><td><span class="tag t-new">新增</span>移植 TOTK 履历区块（综合难度评分、击败怪物总数、解锁图鉴照片、探索地点）；各卡片「初始化」把计数器与标记写回初始状态并以 Toast 报告清除数量；克洛格 / 讨伐 / 探索点初始化时同步移除对应地图图钉</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">逐项地图标记编辑器</td><td><span class="tag t-new">新增</span>新增弹窗按行编辑 200 个图标与 600 个 XYZ 坐标槽，保存写回、取消不写回，支持 JSON 导入 / 导出；修复关闭弹窗后模态 inert 未释放导致导航失效的问题</td></tr>
+    <tr><td class="scope">两作</td><td class="k">海拉鲁图鉴操作</td><td><span class="tag t-new">新增</span>「一键解锁」写入官方照片且不覆盖玩家自拍；BOTW 原「恢复官方照片」正名为「自拍换官方照」并补结果提示；统计口径修正为「已解锁＝值非 0」且分母用存档实际条目数</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">克洛格解锁上限</td><td><span class="tag t-fix">修复</span>移除原版遗留的 421 上限，解锁全部直达 800/800 并按差额同步克洛格果实数量</td></tr>
+  </tbody>
+</table>
+
+<h2>五、马匹与鞍具 / 缰绳管理 <span class="en">Horses &amp; Tack</span></h2>
+<p class="lead">原版马匹无批量能力、两作均无马具关联；本项目实现列表化管理及双向引用计数联动。</p>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">BOTW</td><td class="k">马匹页列表化重构</td><td><span class="tag t-new">新增</span>参照 TOTK 改为状态栏表头 + 序号 / 勾选 / 图标 / 名称卡 + 两列编辑网格 + 吸底工具条；未驯服马独立弱化行；支持全选、半选、行高亮、批量清空 5 个字符串字段并隐藏行</td></tr>
+    <tr><td class="scope">两作</td><td class="k">添加马</td><td><span class="tag t-new">新增</span>BOTW 新增「添加马」在首个空槽默认加入巨大马（含专用鬃毛 / 鞍 / 缰）；TOTK 加马自动补鞍缰；两作均同步补入重要物品袋（去重、数量 1）</td></tr>
+    <tr><td class="scope">两作</td><td class="k">马 ↔ 鞍 / 缰双向关联</td><td><span class="tag t-new">新增</span>删马按全槽实时引用计数，仅删除不再被任何马使用的鞍 / 缰（多马共用保留）并 Toast 清单；反向只删袋中鞍 / 缰时清空所有引用马的字段与下拉、同步拥有旗标而<b>保留马</b>；手动给马更换鞍缰或改物品 ID 时同步另一侧的引用与下拉</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">马匹编辑稳定与导入防护</td><td><span class="tag t-fix">修复</span>编辑已知马（伊波娜 / 巨大马 / 白巨马等）的任意字段不再把类型 / 鬃毛 / 鞍 / 缰回退为默认模板，仅切换马匹 ID 时套用默认值；背包已满时导入马匹 JSON 中止，不再生成超容量行</td></tr>
+  </tbody>
+</table>
+
+<h2>六、物品分类与蓝图安全操作 <span class="en">Inventory &amp; Blueprints</span></h2>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">BOTW</td><td class="k">弓箭页拆分</td><td><span class="tag t-new">新增</span>拆为独立「弓」「箭矢」列表：弓保留属性与耐久工具条；箭矢固定 6 种、仅数量与独立工具条，「添加箭矢」自动跳过已有并默认填满 999，达到 <code>MAX_ITEMS=420</code> 提示已满</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">蓝图部件标注</td><td><span class="tag t-new">新增</span>解析 CombinedActorInfo，30 个槽位下拉标注「序号 ★ · N 个部件 木棍×3 木板×2…」，空槽显示「空槽」，悬停与摘要行给出完整部件清单，切语言即时重绘</td></tr>
+    <tr><td class="scope">TOTK</td><td class="k">蓝图删除与空槽安全新建</td><td><span class="tag t-fix">修复 / 新增</span>修复原版空槽原地覆写 6688B 砸断长度链导致游戏拒读的严重缺陷：改为按类型表整段插入 / 压缩并平移已知指针，未知版本 / Mod 字段按标量保留；<code>writeBinary</code> 增加长度越界护栏；新增红色「删除」按钮，同步复位 Index、相机坐标、收藏状态并提示保存；工具行改为紧凑单行不换行布局。插入 / 删除后的原地重载停留在大师页签且只执行一次 load；预览区增加隐私说明，明示蓝图数据会发送至第三方 blehditor.ssmvc.org</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">含空洞物品数组</td><td><span class="tag t-fix">修复</span>物品数组中间存在空槽（第三方或部分编辑的存档）时，单选删除、批量删除、复制与按名移除均按真实槽位序处理（不再只认首个连续段而删错 / 复制错槽位）；一键补齐与箭矢辅助跳过已占用槽位，不再覆盖已有物品</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">装备属性数组容量保护</td><td><span class="tag t-fix">修复</span>FLAGS / FLAGSV 属性数组的清零与写回按真实容量（武器 20 / 弓 14 / 盾 20）设界，不再以 420 物品上限遍历，避免越界写入破坏其它存档变量</td></tr>
+  </tbody>
+</table>
+
+<h2>七、大师编辑器与本地 file:// 可用性 <span class="en">Master Editor &amp; Local Usage</span></h2>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">本地双击可用</td><td><span class="tag t-fix">修复</span>大师编辑器 fetch 哈希 CSV 失败时自动回退到 <code>&lt;script&gt;</code> 加载打包哈希数据，<code>file://</code> 直接打开不再卡在「加载中」；新增折叠式「使用说明」</td></tr>
+    <tr><td class="scope">两作</td><td class="k">大师页签与主界面隔离</td><td><span class="tag t-fix">修复</span>进入大师页签前先把主界面待保存修改 flush 到缓冲；离开大师页签后按缓冲重载主界面；在大师页签点「保存更改」不再用旧界面值回写缓冲，覆盖在大师编辑器中直接修改的变量。搜索框非法正则按字面文本匹配（BOTW）；哈希导入选择文件后清空输入框以便重复导入（TOTK）</td></tr>
+    <tr><td class="scope">两作</td><td class="k">共享库布局</td><td><span class="tag t-uni">统一</span>两个游戏页通过相对路径 <code>../savegame-editor.js</code> 引用 <code>savegame-editors/savegame-editor.js</code> 单一共享库；<code>master-var-zh.js</code> 在共享目录与两个游戏目录各有一份相同副本（按 <code>./master-var-zh.js</code> 加载）；站点为纯静态托管 + 版本化资源 URL，无 Service Worker</td></tr>
+    <tr><td class="scope">两作</td><td class="k">控件尺寸与版式统一</td><td><span class="tag t-uni">统一</span>两作所有列表页与大师编辑器输入框 / 下拉框统一为旷野之息材料列表页基准（142.5px 宽、文本框 34px / 下拉框 36px 高），批量下拉与筛选 / 翻页控件同步对齐；首页数值列、坐标行右缘在两作间对齐，长浮点坐标不截断</td></tr>
+  </tbody>
+</table>
+
+<h2>八、交互骨架与数据一致性修复 <span class="en">Consistency &amp; Bug Fixes</span></h2>
+<table>
+  <thead><tr><th>范围</th><th>功能点</th><th>相对原版的差异与增强</th></tr></thead>
+  <tbody>
+    <tr><td class="scope">两作</td><td class="k">统一交互骨架</td><td><span class="tag t-uni">统一</span>启动页、选项卡、底部按钮分组顺序（全选 → 增加 → 批量操作 → 删除）、视觉分隔与吸底可横向滚动一致；空列表仅显示「增加物品」</td></tr>
+    <tr><td class="scope">BOTW</td><td class="k">保存双弹窗修复</td><td><span class="tag t-fix">修复</span>移除 <code>save()</code> 内多余的 <code>tempFile.save()</code>，一次点击「保存更改」只弹出一次下载</td></tr>
+    <tr><td class="scope">两作</td><td class="k">数字字符串写入兼容</td><td><span class="tag t-fix">修复</span><code>MarcFile</code> 写入增加有限数字字符串转换，保留越界 / NaN 防护，解决下拉返回数字字符串时「保存更改」报 <code>invalid savegame data</code>；保存错误提示本地化</td></tr>
+    <tr><td class="scope">两作</td><td class="k">弹窗与按钮态缺陷</td><td><span class="tag t-fix">修复</span>公共确认弹窗接受后自动关闭；按钮组 <code>showTab</code> 改用 flex 使 CSS order 生效；完成度静默修改修复 <code>COORDS</code> 丢失与地图标记按钮报错；地图图钉计数遇首个空槽提前停止的问题同步修复；BOTW 地图标记弹窗保存只写回实际改动 / 导入的槽位</td></tr>
+    <tr><td class="scope">两作</td><td class="k">同文件重复载入</td><td><span class="tag t-fix">修复</span>文件选择框每次加载后与关闭存档时清空，载入 → 关闭 → 再载入同一存档可再次触发编辑器（此前再次选择同一文件不触发 <code>change</code>）</td></tr>
+    <tr><td class="scope">两作</td><td class="k">弹窗文本安全与移动端历史栈</td><td><span class="tag t-fix">修复</span>提示 / 确认弹窗消息改用纯文本渲染（不再解析 HTML）；移动端关闭弹窗先同步隐藏再 <code>history.back()</code>，迟到的 <code>popstate</code> 不再误关刚打开的新弹窗</td></tr>
+    <tr><td class="scope">两作</td><td class="k">窄屏布局</td><td><span class="tag t-fix">修复</span>坐标控件组在 722–961px 可收缩、TOTK 地图标记行在手机宽度折行、BOTW 大师表格在自身容器内横向滚动、窄屏弹窗放宽宽度；360px 视口起页面无横向溢出</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  本总结仅列相对原版的功能差异与增强，不含验证过程与已知限制。原始逐项对照见 <code>zelda-editors-功能对比报告.html</code>，并纳入 2026-12-30 / 12-31 已落地的后续增强与数据一致性修复（最近更新 2026-12-31）。
+</footer>
+
+</div>
+</body>
+</html>

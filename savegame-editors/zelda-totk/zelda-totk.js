@@ -6,6 +6,18 @@
 
 var currentEditingItem;
 
+/* 蓝图整段插入/删除会改变缓冲布局，需要原地重建编辑器状态（复用存档载入流程）。
+   重建期间保留当前页签，避免 load() 末尾把用户带回首页。 */
+var _keepTabOnReload=false;
+function _reloadTempFileKeepingTab(){
+	_keepTabOnReload=true;
+	try{
+		_tempFileLoadFunction();
+	}finally{
+		_keepTabOnReload=false;
+	}
+}
+
 /*
 	Blueprint preview is provided by the third-party service blehditor.ssmvc.org.
 	When the service is unreachable, directly navigating the popup leaves it hanging
@@ -710,7 +722,7 @@ SavegameEditor={
 			if(variable && !variable.value){
 				variable.value=true;
 				variable.save();
-				UI.toastHtml(_('Fixed necessary usability flags for %s').replace('%s', '<strong>'+escapeHtml(_(item.getItemTranslation()))+'</strong>'), 'flags-fixed');
+				UI.toastHtml(escapeHtml(_('Fixed necessary usability flags for %s')).replace('%s', '<strong>'+escapeHtml(_(item.getItemTranslation()))+'</strong>'), 'flags-fixed');
 				return true;
 			}
 		}
@@ -812,9 +824,8 @@ SavegameEditor={
 				currentEditingItem._htmlInputs[prop].disabled=false;
 			}
 
-			if(newId && currentEditingItem.id!==newId){
-				if(currentEditingItem.category==='key' && this._isKeyItemConflict(newId, currentEditingItem))
-					return;
+			if(newId && currentEditingItem.id!==newId &&
+				!(currentEditingItem.category==='key' && this._isKeyItemConflict(newId, currentEditingItem))){
 				var oldId=currentEditingItem.id;
 				currentEditingItem.id=newId;
 				/* 更换装备后同步为该物品的官方默认耐久度 */
@@ -828,7 +839,9 @@ SavegameEditor={
 			currentEditingItem._htmlItemId.style.display='inline';
 		}
 
-		this.itemFilterInput.parentElement.parentElement.removeChild(this.itemFilterInput.parentElement);
+		/* 唯一重要物品冲突被拒绝时也要完整回收编辑器，否则弹层与标签状态会残留 */
+		if(this.itemFilterInput && this.itemFilterInput.parentElement && this.itemFilterInput.parentElement.parentElement)
+			this.itemFilterInput.parentElement.parentElement.removeChild(this.itemFilterInput.parentElement);
 
 		currentEditingItem=null;
 	},
@@ -885,14 +898,18 @@ SavegameEditor={
 				this.itemFilterResults.scrollTo(0, optionOffsetTop - 8);
 			}
 		}else{ //prefer classic dropdown in devices with touch events for UX purposes
-			if(this.itemChangeDropdown.lastCategory !== currentEditingItem.category){
+			/* 重要物品的禁用项取决于当前物品与存档内已有物品：每次打开都必须重建；
+			   其它分类仅在切换分类时重建一次 */
+			var mustRebuild=this.itemChangeDropdown.lastCategory!==currentEditingItem.category
+				|| currentEditingItem.category==='key';
+			if(mustRebuild){
 				this.itemChangeDropdown.lastCategory=currentEditingItem.category;
 				this.itemChangeDropdown.innerHTML='';
 
 				for(var i=0; i<itemList.length; i++){
 					var opt=document.createElement('option');
 					opt.value=itemList[i];
-					opt.innerHTML=_(itemList[i]);
+					opt.textContent=_(itemList[i]);
 					opt.disabled=currentEditingItem.category==='key' && this._isKeyItemConflict(itemList[i], currentEditingItem);
 					this.itemChangeDropdown.appendChild(opt);
 				}
@@ -1085,15 +1102,14 @@ SavegameEditor={
 		if(typeof icon==='string')
 			icon=hash(icon);
 
-		if(typeof valueFalse==='string')
+		/* 以 '!' 开头的值表示「不等于该值才算遗漏」（如 '!Clear' 表示未通关神庙） */
+		var negate=typeof valueFalse==='string' && valueFalse.charAt(0)==='!';
+		if(negate)
+			valueFalse=hash(valueFalse.slice(1));
+		else if(typeof valueFalse==='string')
 			valueFalse=hash(valueFalse);
-		else if(typeof valueFalse==='number')
-			valueFalse=valueFalse;
-		else
+		else if(typeof valueFalse!=='number')
 			valueFalse=0;
-
-		if(typeof icon==='string')
-			icon=hash(icon);
 
 		var count=0;
 		if(guidSearch){
@@ -1107,7 +1123,9 @@ SavegameEditor={
 		}else{
 			var offsets=this._getOffsetsByHashes(flags);
 			for(var i=0; i<flags.length; i++){
-				if(tempFile.readU32(offsets[flags[i]])===valueFalse && this.addMapPin(icon, coordinates[i][0], coordinates[i][2], coordinates[i][1])){ //vector3f is turned into a vector2f --> z->y
+				var status=tempFile.readU32(offsets[flags[i]]);
+				var isMissing=negate? status!==valueFalse : status===valueFalse;
+				if(isMissing && this.addMapPin(icon, coordinates[i][0], coordinates[i][2], coordinates[i][1])){ //vector3f is turned into a vector2f --> z->y
 					count++;
 					if(count===limit)
 						break;
@@ -1117,7 +1135,7 @@ SavegameEditor={
 
 		if(count){
 			this.refreshCounterMapPins();
-			UI.toastHtml(_('%s map pins added').replace('%s', '<strong>'+count+'</strong>'));
+			UI.toastHtml(escapeHtml(_('%s map pins added')).replace('%s', '<strong>'+count+'</strong>'));
 		}else{
 			UI.toast(_('No map pins added'), 'map-pins-none');
 		}
@@ -1172,7 +1190,10 @@ SavegameEditor={
 			return false;
 		var flags=spec[0], coordinates=spec[1], valueFalse=spec[4];
 		var guidSearch=typeof flags[0]==='string';
-		if(typeof valueFalse==='string')
+		var negate=typeof valueFalse==='string' && valueFalse.charAt(0)==='!';
+		if(negate)
+			valueFalse=hash(valueFalse.slice(1));
+		else if(typeof valueFalse==='string')
 			valueFalse=hash(valueFalse);
 		else if(typeof valueFalse!=='number')
 			valueFalse=0;
@@ -1182,7 +1203,7 @@ SavegameEditor={
 		var offsets=guidSearch? null : this._getOffsetsByHashes(flags);
 		var unpinned=0;
 		for(var i=0; i<flags.length && coordinates[i]; i++){
-			var isMissing=guidSearch? !this._findGuid(flags[i]) : tempFile.readU32(offsets[flags[i]])===valueFalse;
+			var isMissing=guidSearch? !this._findGuid(flags[i]) : (negate? tempFile.readU32(offsets[flags[i]])!==valueFalse : tempFile.readU32(offsets[flags[i]])===valueFalse);
 			if(!isMissing)
 				continue;
 			var x=MapPin.formatFloat(coordinates[i][0]);
@@ -1217,11 +1238,13 @@ SavegameEditor={
 			],
 			addPinsShrines:[
 				{counter:'shrines-found', args:[CompletismHashes.SHRINES_FOUND, Coordinates.SHRINES, MapPin.ICON_CRYSTAL]},
-				{counter:'shrines-clear', args:[CompletismHashes.SHRINES_STATUS, Coordinates.SHRINES, MapPin.ICON_CRYSTAL, undefined, 'Clear']}
+				/* '!Clear' = 尚未通关（状态值不等于 Clear）的遗漏神庙，其余状态 Hidden/Appear/Open/Enter */
+				{counter:'shrines-clear', args:[CompletismHashes.SHRINES_STATUS, Coordinates.SHRINES, MapPin.ICON_CRYSTAL, undefined, '!Clear']}
 			],
 			addPinsLightroots:[
 				{counter:'lightroots-found', args:[CompletismHashes.LIGHTROOTS_FOUND, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL]},
-				{counter:'lightroots-clear', args:[CompletismHashes.LIGHTROOTS_STATUS, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL, undefined, 'Open']}
+				/* '!Open' = 尚未点亮的遗漏树根（状态值不等于 Open，即 Close） */
+				{counter:'lightroots-clear', args:[CompletismHashes.LIGHTROOTS_STATUS, Coordinates.LIGHTROOTS, MapPin.ICON_CRYSTAL, undefined, '!Open']}
 			]
 		};
 		if(rows[specName])
@@ -1539,7 +1562,7 @@ SavegameEditor={
 		document.getElementById('experience-enemy-tiers').innerHTML='';
 		ExperienceCalculator.getEnemyTiers(totalExperience).forEach(function(enemy, i){
 			var span=document.createElement('span');
-			span.innerHTML=_(enemy);
+			span.textContent=_(enemy);
 			span.className='text-center';
 			span.style.display='inline-block';
 			span.style.minWidth='33%';
@@ -1554,14 +1577,14 @@ SavegameEditor={
 		if(missingPristineWeapons.length){
 			missingPristineWeapons.forEach(function(weaponId){
 				var span=document.createElement('span');
-				span.innerHTML=_(weaponId);
+				span.textContent=_(weaponId);
 				span.className='text-center';
 				span.style.display='inline-block';
 				span.style.minWidth='33%';
 				document.getElementById('experience-pristine-weapons').appendChild(span);
 			});
 		}else{
-			$('<div></div>').addClass('text-center').html(_('None')).appendTo($('#experience-pristine-weapons'));
+			$('<div></div>').addClass('text-center').text(_('None')).appendTo($('#experience-pristine-weapons'));
 		}
 	},
 
@@ -1664,106 +1687,6 @@ SavegameEditor={
 		return false
 	},
 
-	showSavegameIndex:async function(droppedFiles) {
-		var readMarcFile=function(file){
-			return new Promise(function(resolve, reject){
-				new MarcFile(file, function(err){
-					if(err)
-						reject(err);
-					else
-						resolve(this);
-				});
-			});
-		};
-		// Parse savegames into their respective slots
-		var slotCaptionDate = [];
-		var slotCaptionImg = [];
-		var slotCaptionIsAutosave = [];
-		var slotProgressMarcFile = [];
-		for(var i=0; i<droppedFiles.length; i++) {
-			var file = droppedFiles[i];
-			var filePath = file.webkitRelativePath || ''; // non standard but supported everywhere
-			var slotMatch = filePath.match(/slot_0([012345])/);
-			if(!slotMatch || slotMatch.length != 2) {
-				continue;
-			}
-			var slot_i = parseInt(slotMatch[1]);
-
-			if(file.name == "caption.sav") {
-				var marcFile = await readMarcFile(file);
-				marcFile.littleEndian = true; // this gets hardcoded in checkValidSavegame too
-
-				var year = this.captionReadU32ByHash(marcFile, 0x9811A3F7);
-				var minute = this.captionReadU32ByHash(marcFile, 0x27853BF7);
-				var hour = this.captionReadU32ByHash(marcFile, 0x23F3D75E);
-				var month = this.captionReadU32ByHash(marcFile, 0xDFD840D3);
-				var day = this.captionReadU32ByHash(marcFile, 0xBD46F485);
-				var slotDate = new Date(year, month-1, day, hour, minute);
-				slotCaptionDate[slot_i] = slotDate;
-
-				var isAutosave = this.captionReadBoolByHash(marcFile, 0x25F03CAA);
-				slotCaptionIsAutosave[slot_i] = isAutosave;
-				//console.log(slot_i, slotDate, isAutosave);
-
-				var img = this.makeImgFromCaption(marcFile);
-				slotCaptionImg[slot_i] = img;
-			} else if(file.name == "progress.sav") {
-				var progressMarcFile = await readMarcFile(file);
-				progressMarcFile.littleEndian = true; // this gets hardcoded in checkValidSavegame too
-				slotProgressMarcFile[slot_i] = progressMarcFile;
-			}
-		}
-		// Sort slot indexes by date descending, ranking hardsaves higher on tie
-		var sortedSlots = Object.keys(slotCaptionDate).map(function(i){
-			return [slotCaptionDate[i], Number(i)];
-		}).sort((a,b) => {
-			var cmp = b[0]-a[0];
-			if (cmp) { return cmp; }
-			return Boolean(slotCaptionIsAutosave[a[1]])-Boolean(slotCaptionIsAutosave[b[1]]);
-		}).map(pair => pair[1]);
-
-		// Show slot picker with caption.sav metadata
-		$('#container-savegameslots').html('');
-		for(let i=0; i<6; i++) {
-			let slot_i = sortedSlots[i];
-			var img = slotCaptionImg[slot_i];
-			var progressMarcFile = slotProgressMarcFile[slot_i];
-
-			var row = $('<div></div>').addClass('row row-item');
-			var columnLeft = $('<div></div>').addClass('row-item-left');
-			var columnRight = $('<div></div>').addClass('row-item-right');
-			row.append(columnLeft, columnRight);
-
-			if(img && slotProgressMarcFile[slot_i]){
-				columnLeft.append(img);
-				var button = $('<button></button>').addClass('btn').text(_('Open') + ' slot_0' + slot_i).on('click', (evt)=>{
-					MarcDialogs.close();
-					tempFile = slotProgressMarcFile[slot_i];
-					_tempFileLoadFunction();
-				});
-
-				var slotDate = new Intl.DateTimeFormat(undefined, {
-					dateStyle: 'short',
-					timeStyle: 'short',
-				}).format(slotCaptionDate[slot_i]);
-				slotDate = $("<div></div>").text(slotDate);
-
-				columnRight.append(slotDate, button);
-
-				if(slotCaptionIsAutosave[slot_i]) {
-					var autosaveTag = $("<div></div>").text(_("Autosave"));
-					columnRight.append(autosaveTag);
-				}
-			}
-
-			$('#container-savegameslots').append(row);
-		}
-
-		window.setTimeout(function(){
-			MarcDialogs.open('savegameindex')
-		}, 100);
-	},
-
 	preload:function(){
 		/* implement String.slug for item searching purposes */
 		String.prototype.slug=function(){
@@ -1843,6 +1766,11 @@ SavegameEditor={
 					var index=pouchItems.indexOf(currentEditingItem);
 					if(index===-1)
 						index=pouchItems.length; /* 兜底：引用已失效时追加 */
+					/* 兜底追加时不能超过袋子容量，否则会出现超出 maxSize 的行且无法写回 */
+					if(index>=pouch.maxSize){
+						console.warn('Import aborted: pouch is full', targetCategory);
+						return;
+					}
 
 					if(Pouch.getCategoryItemStructId(targetCategory)!==jsonObject.totkStruct){
 						if(typeof UI!=='undefined' && UI.toast)
@@ -1902,7 +1830,7 @@ SavegameEditor={
 		$('#dropdown-item-button-delete').on('click', function(evt){
 			var showWarning=$('#checkbox-delete-item-warning').prop('checked');
 			if(showWarning){
-				$('#modal-delete-item-text').html(_('Are you sure you want to delete %s?').replace('%s', '<strong>'+escapeHtml(currentEditingItem.getItemTranslation())+'</strong>'))
+				$('#modal-delete-item-text').html(escapeHtml(_('Are you sure you want to delete %s?')).replace('%s', '<strong>'+escapeHtml(currentEditingItem.getItemTranslation())+'</strong>'))
 				UI.modal('delete-item');
 			}else{
 				notifyTackCascade(SavegameEditor._removeItem(currentEditingItem.category, currentEditingItem));
@@ -2038,20 +1966,32 @@ SavegameEditor={
 			this.itemChangeDropdown=document.createElement('select');
 			this.itemChangeDropdown.addEventListener('change', function(){
 				//console.log('change');
+				if(!currentEditingItem)
+					return;
 				var oldId=currentEditingItem.id;
+				/* 唯一重要物品冲突时回退选择，避免绕过禁用项产生重复条目 */
+				if(oldId!==this.value && currentEditingItem.category==='key' && SavegameEditor._isKeyItemConflict(this.value, currentEditingItem)){
+					this.value=oldId;
+					return;
+				}
 				currentEditingItem.id=this.value;
+				if(currentEditingItem.category==='weapons' || currentEditingItem.category==='bows' || currentEditingItem.category==='shields')
+					currentEditingItem.durability=Equipment.DEFAULT_DURABILITY[this.value] || 70;
 				Pouch.updateItemIcon(currentEditingItem);
 				SavegameEditor._applyItemIdChange(currentEditingItem, oldId, this.value);
 			}, false);
 			this.itemChangeDropdown.addEventListener('blur', function(){
 				//console.log('blur');
+				if(!currentEditingItem)
+					return;
 				for(var prop in currentEditingItem._htmlInputs){
 					currentEditingItem._htmlInputs[prop].disabled=false;
 				}
 				Pouch.updateItemRow(currentEditingItem);
 				SavegameEditor.fixItemAvailabilityFlag(currentEditingItem);
 				currentEditingItem._htmlItemId.style.display='inline';
-				this.parentElement.removeChild(this);
+				if(this.parentElement)
+					this.parentElement.removeChild(this);
 
 				currentEditingItem=null;
 			}, false);
@@ -2126,7 +2066,7 @@ SavegameEditor={
 				}catch(e){}
 				/* 用新缓冲重建全部编辑器状态/偏移缓存，避免旧对象在后续保存时写旧偏移 */
 				try{
-					_tempFileLoadFunction();
+					_reloadTempFileKeepingTab();
 				}catch(e){
 					console.error('reload after cai insert failed', e);
 				}
@@ -2251,7 +2191,7 @@ SavegameEditor={
 
 				/* 缓冲布局已变，必须完整重建编辑器状态/偏移缓存，避免后续保存写旧偏移 */
 				try{
-					_tempFileLoadFunction();
+					_reloadTempFileKeepingTab();
 				}catch(e){
 					console.error('reload after cai delete failed', e);
 				}
@@ -2269,6 +2209,9 @@ SavegameEditor={
 
 		/* experience */
 		$('#map-pins-edit').on('click', function(){
+			/* 主界面「添加/清除地图标记」只修改内存中的 SavegameEditor.mapPins，尚未写入缓冲；
+			   子编辑器保存后会按缓冲刷新标记数据，因此先 flush，避免尚未保存的标记修改被旧缓冲覆盖 */
+			try{ SavegameEditor._flushUiToBuffer(); }catch(e){ console.error('TOTK flush before map pins editor error:', e); }
 			TOTKMasterEditor.mini(
 				new Struct('mapPins', [
 					{
@@ -2296,7 +2239,8 @@ SavegameEditor={
 				null,
 				_('Map pins editor'),
 				function(){
-					SavegameEditor.mapPins=MapPin.readAll();
+					/* 此子编辑器修改的是 MapPinData（玩家图钉）变量，与主界面地图标记使用的 StampData 不是同一组；
+					   不再从缓冲重新 readAll 覆盖内存中主界面标记（打开子编辑器前已 flush，缓冲与内存一致） */
 					SavegameEditor.refreshCounterMapPins();
 				}
 			);
@@ -2536,6 +2480,9 @@ SavegameEditor={
 	/* load function */
 	load:function(){
 		tempFile.fileName='progress.sav';
+		/* 普通载入/切换存档后回到首页；原地重建（蓝图插入/删除后）保留当前页签 */
+		var targetTab=_keepTabOnReload? UI.getCurrentTab() : null;
+		_keepTabOnReload=false;
 
 		$('#container-startup').hide();
 		Variable.resetCache();
@@ -2573,7 +2520,7 @@ SavegameEditor={
 		this.parasailPattern=new Variable('PlayerStatus.ParasailPattern', 'Enum', ['Default','Pattern00','Pattern01','Pattern02','Pattern03','Pattern04','Pattern05','Pattern06','Pattern07','Pattern08','Pattern09','Pattern10','Pattern11','Pattern12','Pattern13','Pattern14','Pattern15','Pattern16','Pattern17','Pattern18','Pattern19','Pattern20','Pattern21','Pattern22','Pattern23','Pattern24','Pattern25','Pattern26','Pattern27','Pattern28','Pattern29','Pattern30','Pattern31','Pattern32','Pattern33','Pattern34','Pattern35','Pattern36','Pattern37','Pattern38','Pattern39','Pattern40','Pattern41','Pattern43','Pattern45','Pattern46','Pattern48','Pattern49','Pattern51','Pattern52','Pattern53','Pattern55','Pattern56','Pattern57','Pattern58','Pattern59','Pattern60','Pattern61']);
 		this._htmlSelectParasailPattern=this.parasailPattern.buildHtmlInputs(true);
 		for(var i=1; i<this._htmlSelectParasailPattern.children.length; i++){
-			$(this._htmlSelectParasailPattern.children[i]).html(_($(this._htmlSelectParasailPattern.children[i]).html().replace('Pattern', 'Obj_SubstituteCloth_')));
+			$(this._htmlSelectParasailPattern.children[i]).text(_($(this._htmlSelectParasailPattern.children[i]).text().replace('Pattern', 'Obj_SubstituteCloth_')));
 		}
 		this._htmlSelectParasailPattern.className='full-width';
 		this._htmlSelectParasailPattern.title=_('Fabric');
@@ -2668,18 +2615,26 @@ SavegameEditor={
 		if(TOTKMasterEditor.isLoaded())
 			TOTKMasterEditor.forceFindOffsets=true;
 
-		UI.showTab('home');
+		/* 不走 showTab 的「离开大师编辑器」分支：load() 已按缓冲重建主界面，
+		   由 reloadFromBuffer 直接显示目标页签，避免触发二次 load() */
+		UI.reloadFromBuffer(targetTab || 'home');
 	},
 
 	unload:function(){
 		$('#container-startup').show();
 	},
 
-	/* save function */
+	/* save function：只把主界面修改写回内存缓冲（不触发下载，文件导出由公共 saveChanges 统一负责）。
+	   在大师编辑器页签直接返回：进入大师编辑器前已 flush 主界面，大师修改直接写入缓冲，
+	   此处不得再用主界面 DOM 旧值覆盖。 */
 	save:function(){
 		if(UI.getCurrentTab()==='master')
-			return false;
-
+			return;
+		this._flushUiToBuffer();
+	},
+	/* 把主界面（数值、坐标、物品袋、地图标记）的当前输入写入内存缓冲，不触发下载。
+	   切到大师编辑器前会先调用一次，确保大师编辑器读到的是最新值且保存时不丢主界面修改 */
+	_flushUiToBuffer:function(){
 		/* STATS */
 		this.writeU32('PlayerStatus.CurrentRupee', null, getValue('rupees'));
 		this.writeU32('PlayerStatus.MaxLife', null, getValue('max-hearts'));
@@ -2700,8 +2655,7 @@ SavegameEditor={
 		this.writeVector3F('PlayerStatus.SavePos', null, playerPos);
 
 		/* COORDINATES */
-		/*this._writeString(this.Offsets.MAP, getValue('pos-map'))
-		this._writeString(this.Offsets.MAPTYPE, getValue('pos-maptype'))*/
+		/* TotK 界面不提供地图编号/地图类型输入，坐标只写 PlayerStatus.SavePos */
 
 
 		/* save pouches */
@@ -2816,6 +2770,11 @@ var UI=(function(sge){
 	var tabCache;
 	var currentTab;
 	var _showTab=function (newTab){
+		var previousTab=currentTab;
+		/* 进入大师编辑器前先把主界面尚未保存的修改写入内存缓冲，避免大师编辑器读到旧值 */
+		if(newTab==='master' && previousTab && previousTab!=='master' && typeof tempFile!=='undefined' && tempFile && tempFile._u8array && typeof sge._flushUiToBuffer==='function'){
+			try{ sge._flushUiToBuffer(); }catch(e){ console.error('TOTK flush before master error:', e); }
+		}
 		currentTab=newTab;
 		$('#nav .nav-link').each(function(i, navLink){
 			if(navLink.dataset.target===newTab){
@@ -2826,6 +2785,19 @@ var UI=(function(sge){
 				document.getElementById('tab-'+navLink.dataset.target).style.display='none';
 			}
 		});
+
+		/* 离开大师编辑器时按内存缓冲重新加载主界面：大师编辑器直接写内存缓冲，
+		   主界面 DOM 仍是旧值，若继续用旧值保存会覆盖大师编辑器的修改 */
+		if(previousTab==='master' && newTab!=='master' && typeof tempFile!=='undefined' && tempFile && tempFile._u8array){
+			try{
+				sge.load();
+			}catch(e){
+				console.error('TOTK reload after master error:', e);
+			}
+			if(newTab!=='home')
+				_showTab(newTab);
+			return;
+		}
 
 		if(!tabCache[newTab] && REFRESHABLE_TABS.indexOf(newTab)!==-1){
 			SavegameEditor.refreshItemTab(newTab);
@@ -2935,6 +2907,12 @@ var UI=(function(sge){
 			tabCache={};
 			$('#checkbox-delete-item-warning').prop('checked', true);
 		},
+		/* load() 已按缓冲重建主界面：只负责显示目标页签。
+		   清空 currentTab，避免进入「离开大师编辑器重新载入」分支导致二次 load() */
+		reloadFromBuffer:function(newTab){
+			currentTab=null;
+			_showTab(newTab || 'home');
+		},
 		showTab:function(newTab){
 			_showTab(newTab);
 		},
@@ -3010,7 +2988,7 @@ var UI=(function(sge){
 				.append(
 					$('<div></div>')
 						.addClass('modal-footer text-center')
-						.append($('<button></button>').addClass('btn').html(_('Accept')).on('click', _closeMyModal))
+						.append($('<button></button>').addClass('btn').text(_('Accept')).on('click', _closeMyModal))
 				)
 				.appendTo(document.body)
 				.on('close', function(evt){
@@ -3025,8 +3003,8 @@ var UI=(function(sge){
 				.append(
 					$('<div></div>')
 						.addClass('modal-footer text-center')
-						.append($('<button></button>').addClass('btn').html(_('Cancel')).on('click', _closeMyModal))
-						.append($('<button></button>').addClass('btn btn-primary').html(_('Accept')).on('click', function(evt){
+						.append($('<button></button>').addClass('btn').text(_('Cancel')).on('click', _closeMyModal))
+						.append($('<button></button>').addClass('btn btn-primary').text(_('Accept')).on('click', function(evt){
 							_closeMyModal.call(this, evt);
 							onConfirm.call();
 						}))

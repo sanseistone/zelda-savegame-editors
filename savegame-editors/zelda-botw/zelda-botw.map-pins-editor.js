@@ -136,7 +136,8 @@ var BOTWMapPinsEditor=(function(){
 		if(override && override.changed){
 			var selects=body.querySelectorAll('select[data-pin-icon]');
 			for(var k=0; k<selects.length; k++){
-				if(override.changed[k])
+				var selectIdx=parseInt(selects[k].getAttribute('data-pin-icon'), 10);
+				if(selectIdx>=0 && override.changed[selectIdx])
 					selects[k].className='changed';
 			}
 		}
@@ -149,11 +150,15 @@ var BOTWMapPinsEditor=(function(){
 		if(!body)
 			return null;
 		var icons=new Array(state.count), positions=new Array(state.count*3);
+		var changed=new Array(state.count).fill(false);
 		var selects=body.querySelectorAll('select[data-pin-icon]');
 		for(var i=0; i<selects.length; i++){
 			var idx=parseInt(selects[i].getAttribute('data-pin-icon'), 10);
-			if(idx>=0 && idx<state.count)
+			if(idx>=0 && idx<state.count){
 				icons[idx]=parseIcon(selects[i].value);
+				if(selects[i].classList && selects[i].classList.contains('changed'))
+					changed[idx]=true;
+			}
 		}
 		var inputs=body.querySelectorAll('input[data-pin-pos]');
 		for(var j=0; j<inputs.length; j++){
@@ -162,9 +167,11 @@ var BOTWMapPinsEditor=(function(){
 			if(p>=0 && p<state.count && axis>=0 && axis<3){
 				var num=Number(inputs[j].value);
 				positions[p*3+axis]=isFinite(num) && inputs[j].value.trim()!=='' ? num : state.positions[p*3+axis].value;
+				if(inputs[j].classList && inputs[j].classList.contains('changed'))
+					changed[p]=true;
 			}
 		}
-		return {icons:icons, positions:positions};
+		return {icons:icons, positions:positions, changed:changed};
 	}
 
 	function isOpen(){
@@ -183,6 +190,18 @@ var BOTWMapPinsEditor=(function(){
 			return;
 		eventsBound=true;
 
+		/* 记录用户实际编辑过的控件：保存时只写回这些槽位，未改动的槽位保持存档原值 */
+		var body=getBody();
+		if(body){
+			var markChanged=function(evt){
+				var target=evt.target;
+				if(target && target.classList && (target.hasAttribute('data-pin-icon') || target.hasAttribute('data-pin-pos')))
+					target.classList.add('changed');
+			};
+			body.addEventListener('change', markChanged);
+			body.addEventListener('input', markChanged);
+		}
+
 		exportBtn.addEventListener('click', function(){ BOTWMapPinsEditor.exportJson(); });
 		importBtn.addEventListener('click', function(){ importInput.click(); });
 		importInput.addEventListener('change', function(){
@@ -198,6 +217,11 @@ var BOTWMapPinsEditor=(function(){
 					if(typeof MarcDialogs!=='undefined' && MarcDialogs.alert)
 						MarcDialogs.alert(_('Invalid savegame file'));
 				}
+			};
+			reader.onerror=function(){
+				console.error(reader.error);
+				if(typeof MarcDialogs!=='undefined' && MarcDialogs.alert)
+					MarcDialogs.alert(_('Invalid savegame file'));
 			};
 			reader.readAsText(file);
 			importInput.value='';
@@ -219,7 +243,8 @@ var BOTWMapPinsEditor=(function(){
 		INVALID_ICON:INVALID_ICON,
 		EMPTY_POS:EMPTY_POS,
 		open:function(){
-			if(typeof tempFile==='undefined' || !tempFile || typeof iterateMapPins!=='function')
+			/* 存档重新加载期间 tempFile 是先于读取完成的空实例（_u8array 尚未就绪），此时不得读取槽位 */
+			if(typeof tempFile==='undefined' || !tempFile || !tempFile._u8array || typeof iterateMapPins!=='function')
 				return;
 			var dlg=getDialog();
 			if(!dlg || isOpen())
@@ -264,7 +289,10 @@ var BOTWMapPinsEditor=(function(){
 			var values=readForm();
 			if(!values)
 				return;
+			/* 只写回被改动（含 JSON 导入）的槽位，未改动的槽位不动存档原值 */
 			for(var i=0; i<state.count; i++){
+				if(!values.changed[i])
+					continue;
 				tempFile.writeU32(state.icons[i].offset, values.icons[i]);
 				for(var axis=0; axis<3; axis++){
 					tempFile.writeF32(state.positions[i*3+axis].offset, values.positions[i*3+axis]);

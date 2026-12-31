@@ -642,7 +642,6 @@ Variable._buildHtmlInput=function(variable, inputType, defaultValue, autosave, e
 		];
 	}else if(inputType==='select'){
 		input=$('<select></select>')
-			.val(this.value)
 			.on('change', function(){
 				var newVal=parseInt(this.value);
 				try{
@@ -662,7 +661,7 @@ Variable._buildHtmlInput=function(variable, inputType, defaultValue, autosave, e
 				if(enumValues[i]===defaultValue)
 					found=true;
 				input.appendChild(
-					$('<option></option>').val(hash(enumValues[i])).html((typeof Locale!=='undefined' && typeof Locale._==='function')? Locale._(enumValues[i]) : enumValues[i]).get(0)
+					$('<option></option>').val(hash(enumValues[i])).text((typeof Locale!=='undefined' && typeof Locale._==='function')? Locale._(enumValues[i]) : enumValues[i]).get(0)
 				);
 			}
 		}

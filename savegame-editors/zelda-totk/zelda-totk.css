@@ -41,20 +41,6 @@ body{
 }
 
 
-/* pick savegame slot screen */
-#container-savegameslots{
-	max-height: 90vh;
-	overflow: scroll;
-}
-#container-savegameslots .row-item{
-	background-color: rgba(0,0,0,0.2);
-	padding:0;
-	margin:16px 0;
-	align-items:normal;
-	min-height:144px; /* caption 256x144 */
-	max-height:144px;
-}
-
 
 
 
@@ -70,17 +56,17 @@ tr:last-child{border-bottom:none}
 #tab-master tr:hover{background-color:#121710}
 
 
-/* toast */
+/* toast：右下角提示需要压在底部批量工具条、下拉菜单、弹窗与 tooltip 之上 */
 #toasts-container{
 	position:fixed;
 	bottom: 10px; right:10px;
+	z-index:2147483000;
 }
 #toasts-container .toast{
 	margin-top:8px;
 	padding: 16px 32px;
 	border-radius:3px;
 	background-color:rgba(0,0,0,.95);
-	z-index:1000;
 }
 
 
@@ -985,6 +971,10 @@ label.clickable:has(> input[type=radio]:checked){
 	min-width:0;
 	box-sizing:border-box;
 }
+/* 平板/分屏宽度（722–961px）允许坐标组收缩，避免固定 582px 组宽横向溢出；≤721px 沿用下方折行规则 */
+@media only screen and (max-width:961px) and (min-width:722px){
+	.coord-inputs{flex:0 1 var(--coord-group-w)}
+}
 @media only screen and (max-width:721px){
 	#header .columns-6,#header .columns.six{width:100%;text-align:center}
 	.coord-row{flex-wrap:wrap;gap:6px}
@@ -995,6 +985,8 @@ label.clickable:has(> input[type=radio]:checked){
 }
 @media only screen and (max-width:481px){
 	#the-editor{font-size:12px}
+	/* 手机宽度下地图标记计数卡（310px）与「移除所有地图标记」按钮（130px）无法并排，改为折行居中 */
+	.map-pins-row{flex-wrap:wrap;justify-content:center;gap:8px}
 }
 
 
@@ -1032,6 +1024,10 @@ label.clickable:has(> input[type=radio]:checked){
 	box-shadow:rgba(0,0,0,.5) 0 0 10px;
 	line-height:1.8;
 	color:#333;
+}
+/* 小屏手机上弹窗不再强制 360px 最小宽度（含内边距共 390px），避免隐藏状态的弹窗把页面撑宽 */
+@media only screen and (max-width:400px){
+	.dialog{min-width:0;width:calc(100vw - 20px);box-sizing:border-box}
 }
 .dialog.active{transform:translateY(0px)}
 

@@ -30,8 +30,226 @@ MarcFile.prototype.writeU16String=function(pos,maxLength,str){
 
 /* FileSaver.js by eligrey - https://github.com/eligrey/FileSaver.js */
 var saveAs=saveAs||function(c){"use strict";if(!(void 0===c||"undefined"!=typeof navigator&&/MSIE [1-9]\./.test(navigator.userAgent))){var t=c.document,f=function(){return c.URL||c.webkitURL||c},s=t.createElementNS("http://www.w3.org/1999/xhtml","a"),d="download"in s,u=/constructor/i.test(c.HTMLElement)||c.safari,l=/CriOS\/[\d]+/.test(navigator.userAgent),p=c.setImmediate||c.setTimeout,v=function(t){p(function(){throw t},0)},w=function(t){setTimeout(function(){"string"==typeof t?f().revokeObjectURL(t):t.remove()},4e4)},m=function(t){return/^\s*(?:text\/\S*|application\/xml|\S*\/\S*\+xml)\s*;.*charset\s*=\s*utf-8/i.test(t.type)?new Blob([String.fromCharCode(65279),t],{type:t.type}):t},r=function(t,n,e){e||(t=m(t));var r,o=this,a="application/octet-stream"===t.type,i=function(){!function(t,e,n){for(var r=(e=[].concat(e)).length;r--;){var o=t["on"+e[r]];if("function"==typeof o)try{o.call(t,n||t)}catch(t){v(t)}}}(o,"writestart progress write writeend".split(" "))};if(o.readyState=o.INIT,d)return r=f().createObjectURL(t),void p(function(){var t,e;s.href=r,s.download=n,t=s,e=new MouseEvent("click"),t.dispatchEvent(e),i(),w(r),o.readyState=o.DONE},0);!function(){if((l||a&&u)&&c.FileReader){var e=new FileReader;return e.onloadend=function(){var t=l?e.result:e.result.replace(/^data:[^;]*;/,"data:attachment/file;");c.open(t,"_blank")||(c.location.href=t),t=void 0,o.readyState=o.DONE,i()},e.readAsDataURL(t),o.readyState=o.INIT}r||(r=f().createObjectURL(t)),a?c.location.href=r:c.open(r,"_blank")||(c.location.href=r);o.readyState=o.DONE,i(),w(r)}()},e=r.prototype;return"undefined"!=typeof navigator&&navigator.msSaveOrOpenBlob?function(t,e,n){return e=e||t.name||"download",n||(t=m(t)),navigator.msSaveOrOpenBlob(t,e)}:(e.abort=function(){},e.readyState=e.INIT=0,e.WRITING=1,e.DONE=2,e.error=e.onwritestart=e.onprogress=e.onwrite=e.onabort=e.onerror=e.onwriteend=null,function(t,e,n){return new r(t,e||t.name||"download",n)})}}("undefined"!=typeof self&&self||"undefined"!=typeof window&&window||this);
-/* MarcDialogs.js v2016 */
-MarcDialogs=function(){function e(e,t,n){a?e.attachEvent("on"+t,n):e.addEventListener(t,n,!1)}function t(){s&&(o?history.go(-1):(c.className="dialog-overlay",s.className=s.className.replace(/ active/g,""),s=null))}function n(e){for(var t=0;t<s.dialogElements.length;t++){var n=s.dialogElements[t];if("INPUT"===n.nodeName&&"hidden"!==n.type||"INPUT"!==n.nodeName)return n.focus(),!0}return!1}function l(){s&&(s.style.marginLeft="-"+s.offsetWidth/2+"px",s.style.marginTop="-"+s.offsetHeight/2-30+"px")}var a=/MSIE 8/.test(navigator.userAgent),o=navigator.userAgent.match(/Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone/i)&&"function"==typeof history.pushState,i=["Cancel","Accept"],s=null,c=document.createElement("div");c.className="dialog-overlay",c.style.position="fixed",c.style.top="0",c.style.left="0",c.style.width="100%",c.style.height="100%",c.style.zIndex=8e3,e(c,"click",t),e(window,"load",function(){document.body.appendChild(c),o&&history.replaceState({myDialog:!1},null,null)}),e(window,"resize",l),o&&e(window,"popstate",function(e){e.state.myDialog?(s=e.state.myDialog,MarcDialogs.open(e.state.myDialog)):e.state.myDialog===!1&&s&&(c.className="dialog-overlay",s.className=s.className.replace(/ active/g,""),s=null)}),e(document,"keydown",function(e){s&&(27==e.keyCode?(e.preventDefault?e.preventDefault():e.returnValue=!1,t()):9==e.keyCode&&s.dialogElements[s.dialogElements.length-1]==document.activeElement&&(e.preventDefault?e.preventDefault():e.returnValue=!1,n()))});var d=null,u=null,m=null;return{open:function(e){s&&(s.className=s.className.replace(/ active/g,"")),o&&(s?history.replaceState({myDialog:e},null,null):(console.log("a"),history.pushState({myDialog:e},null,null))),c.className="dialog-overlay active",s="string"==typeof e?document.getElementById("dialog-"+e):e,s.className+=" active",s.style.position="fixed",s.style.top="50%",s.style.left="50%",s.style.zIndex=8001,s.dialogElements||(s.dialogElements=s.querySelectorAll("input,textarea,select")),n(),l(s),l(s)},close:t,alert:function(t){if(!d){d=document.createElement("div"),d.id="dialog-quick-alert",d.className="dialog",d.msg=document.createElement("div"),d.msg.style.textAlign="center",d.appendChild(d.msg),d.buttons=document.createElement("div"),d.buttons.className="buttons";var n=document.createElement("button");n.className="btn",n.innerHTML=i[1],e(n,"click",this.close),d.buttons.appendChild(n),d.appendChild(d.buttons),document.body.appendChild(d)}d.msg.innerHTML=t,MarcDialogs.open("quick-alert")},confirm:function(t,n){if(!u){u=document.createElement("div"),u.id="dialog-quick-confirm",u.className="dialog",u.msg=document.createElement("div"),u.msg.style.textAlign="center",u.appendChild(u.msg),u.buttons=document.createElement("div"),u.buttons.className="buttons";var l=document.createElement("button");l.className="button colored blue with-icon icon9 btn",l.innerHTML=i[1],e(l,"click",function(){m()}),u.buttons.appendChild(l);var a=document.createElement("button");a.className="button with-icon icon3 btn",a.innerHTML=i[0],e(a,"click",this.close),u.buttons.appendChild(a),u.appendChild(u.buttons),document.body.appendChild(u)}m=n,u.msg.innerHTML=t,MarcDialogs.open("quick-confirm")}}}();
+/* MarcDialogs.js v2016（行为与接口不变，改为可读实现并修复移动端 history 状态处理） */
+MarcDialogs=(function(){
+	var isIE8=/MSIE 8/.test(navigator.userAgent);
+	var supportsHistory=!!(navigator.userAgent.match(/Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone/i) && typeof history.pushState==='function');
+	var buttonLabels=['Cancel','Accept'];
+	var currentDialog=null;
+	var pendingHistoryBack=0;
+	var dialogInHistory=false;
+	var overlay=document.createElement('div');
+	overlay.className='dialog-overlay';
+	overlay.style.position='fixed';
+	overlay.style.top='0';
+	overlay.style.left='0';
+	overlay.style.width='100%';
+	overlay.style.height='100%';
+	overlay.style.zIndex=8000;
+
+	function addEvent(elem, evt, fn){
+		if(isIE8)
+			elem.attachEvent('on'+evt, fn);
+		else
+			elem.addEventListener(evt, fn, false);
+	}
+	function closeOverlay(){
+		overlay.className='dialog-overlay';
+		if(currentDialog){
+			currentDialog.className=currentDialog.className.replace(/ active/g,'');
+			currentDialog=null;
+		}
+	}
+	function dialogHistoryKey(dialog){
+		if(typeof dialog==='string')
+			return dialog;
+		if(dialog && typeof dialog.id==='string' && dialog.id)
+			return dialog.id.replace(/^dialog-/, '');
+		return null;
+	}
+	function close(){
+		if(!currentDialog)
+			return;
+		if(supportsHistory && dialogInHistory){
+			/* 先同步关闭界面再异步回退 history：若等 popstate 再关闭，回退完成前
+			   立刻打开的新弹窗会被随后到达的 popstate 误关 */
+			closeOverlay();
+			dialogInHistory=false;
+			pendingHistoryBack++;
+			history.go(-1);
+		}else{
+			/* 桌面端，或移动端回退期间打开、尚未写入 history 记录的弹窗：直接关闭 */
+			closeOverlay();
+		}
+	}
+	function focusFirstElement(){
+		if(!currentDialog)
+			return false;
+		for(var i=0; i<currentDialog.dialogElements.length; i++){
+			var elem=currentDialog.dialogElements[i];
+			if((elem.nodeName==='INPUT' && elem.type!=='hidden') || elem.nodeName!=='INPUT'){
+				elem.focus();
+				return true;
+			}
+		}
+		return false;
+	}
+	function center(){
+		if(!currentDialog)
+			return;
+		currentDialog.style.marginLeft='-'+currentDialog.offsetWidth/2+'px';
+		currentDialog.style.marginTop='-'+currentDialog.offsetHeight/2-30+'px';
+	}
+
+	function showDialog(dialog){
+		if(currentDialog)
+			currentDialog.className=currentDialog.className.replace(/ active/g,'');
+		currentDialog=(typeof dialog==='string')? document.getElementById('dialog-'+dialog) : dialog;
+		if(!currentDialog)
+			return false;
+		overlay.className='dialog-overlay active';
+		currentDialog.className+=' active';
+		currentDialog.style.position='fixed';
+		currentDialog.style.top='50%';
+		currentDialog.style.left='50%';
+		currentDialog.style.zIndex=8001;
+		if(!currentDialog.dialogElements)
+			currentDialog.dialogElements=currentDialog.querySelectorAll('input,textarea,select');
+		focusFirstElement();
+		center();
+		return true;
+	}
+
+	addEvent(overlay, 'click', close);
+	addEvent(window, 'load', function(){
+		document.body.appendChild(overlay);
+		/* 仅在尚无历史状态时写入基础记录，避免覆盖页面自身维护的 history.state */
+		if(supportsHistory && !history.state)
+			history.replaceState({myDialog:false}, null, null);
+	});
+	addEvent(window, 'resize', center);
+	if(supportsHistory){
+		addEvent(window, 'popstate', function(evt){
+			var state=evt.state;
+			if(pendingHistoryBack>0){
+				/* 本次 popstate 对应 close() 发起的回退：期间若已打开新弹窗，
+				   回退完成后再为它补写历史记录，保证之后按返回键仍可关闭它 */
+				pendingHistoryBack--;
+				if(currentDialog){
+					var key=dialogHistoryKey(currentDialog);
+					if(key){
+						history.pushState({myDialog:key}, null, null);
+						dialogInHistory=true;
+					}
+				}
+				return;
+			}
+			if(state && state.myDialog){
+				/* 前进回到弹窗记录：直接显示对应弹窗，不重复写入历史 */
+				if(showDialog(state.myDialog))
+					dialogInHistory=true;
+			}else if(currentDialog && (!state || state.myDialog===false)){
+				/* 浏览器回到无状态的历史项时 state 为 null，按关闭弹窗处理，避免读取 null.myDialog 抛错 */
+				dialogInHistory=false;
+				closeOverlay();
+			}
+		});
+	}
+	addEvent(document, 'keydown', function(evt){
+		if(!currentDialog)
+			return;
+		if(evt.keyCode===27){
+			if(evt.preventDefault) evt.preventDefault(); else evt.returnValue=false;
+			close();
+		}else if(evt.keyCode===9 && currentDialog.dialogElements[currentDialog.dialogElements.length-1]===document.activeElement){
+			if(evt.preventDefault) evt.preventDefault(); else evt.returnValue=false;
+			focusFirstElement();
+		}
+	});
+
+	var alertDialog=null, confirmDialog=null, confirmCallback=null;
+	return{
+		open:function(dialog){
+			var hadDialog=!!currentDialog;
+			if(!showDialog(dialog))
+				return;
+			if(supportsHistory){
+				if(!history.state && pendingHistoryBack===0)
+					/* 先确保存在基础记录：首次打开发生在 load 之前时，返回键仍回到本页而非上一个站点 */
+					history.replaceState({myDialog:false}, null, null);
+				if(pendingHistoryBack>0){
+					/* close() 触发的回退尚未完成：当前记录即将被移除，不能在其上写入弹窗状态，
+					   留待 popstate 到达后补写 */
+					dialogInHistory=false;
+				}else if(hadDialog){
+					var replaceKey=dialogHistoryKey(dialog);
+					if(replaceKey){
+						history.replaceState({myDialog:replaceKey}, null, null);
+						dialogInHistory=true;
+					}
+				}else{
+					var pushKey=dialogHistoryKey(dialog);
+					if(pushKey){
+						history.pushState({myDialog:pushKey}, null, null);
+						dialogInHistory=true;
+					}
+				}
+			}
+		},
+		close:close,
+		alert:function(msg){
+			if(!alertDialog){
+				alertDialog=document.createElement('div');
+				alertDialog.id='dialog-quick-alert';
+				alertDialog.className='dialog';
+				alertDialog.msg=document.createElement('div');
+				alertDialog.msg.style.textAlign='center';
+				alertDialog.appendChild(alertDialog.msg);
+				alertDialog.buttons=document.createElement('div');
+				alertDialog.buttons.className='buttons';
+				var button=document.createElement('button');
+				button.className='btn';
+				button.innerHTML=buttonLabels[1];
+				addEvent(button, 'click', close);
+				alertDialog.buttons.appendChild(button);
+				alertDialog.appendChild(alertDialog.buttons);
+				document.body.appendChild(alertDialog);
+			}
+			alertDialog.msg.textContent=msg;
+			MarcDialogs.open('quick-alert');
+		},
+		confirm:function(msg, callback){
+			if(!confirmDialog){
+				confirmDialog=document.createElement('div');
+				confirmDialog.id='dialog-quick-confirm';
+				confirmDialog.className='dialog';
+				confirmDialog.msg=document.createElement('div');
+				confirmDialog.msg.style.textAlign='center';
+				confirmDialog.appendChild(confirmDialog.msg);
+				confirmDialog.buttons=document.createElement('div');
+				confirmDialog.buttons.className='buttons';
+				var acceptButton=document.createElement('button');
+				acceptButton.className='button colored blue with-icon icon9 btn';
+				acceptButton.innerHTML=buttonLabels[1];
+				addEvent(acceptButton, 'click', function(){
+					if(typeof confirmCallback==='function')
+						confirmCallback();
+				});
+				confirmDialog.buttons.appendChild(acceptButton);
+				var cancelButton=document.createElement('button');
+				cancelButton.className='button with-icon icon3 btn';
+				cancelButton.innerHTML=buttonLabels[0];
+				addEvent(cancelButton, 'click', close);
+				confirmDialog.buttons.appendChild(cancelButton);
+				confirmDialog.appendChild(confirmDialog.buttons);
+				document.body.appendChild(confirmDialog);
+			}
+			confirmCallback=callback;
+			confirmDialog.msg.textContent=msg;
+			MarcDialogs.open('quick-confirm');
+		}
+	};
+})();
 /* MarcDragAndDrop.js v20170421 - Marc Robledo 2014-2017 - http://www.marcrobledo.com/license */
 MarcDragAndDrop=(function(){
 	function addEvent(e,t,f){if(/MSIE 8/.test(navigator.userAgent))e.attachEvent('on'+t,f);else e.addEventListener(t,f,false)}
@@ -190,7 +408,11 @@ function loadSavegameFromInput(input){
 		MarcDialogs.alert('Invalid savegame file');
 		return;
 	}
-	tempFile=_beginFileLoad(input.files[0]);
+	var file=input.files[0];
+	/* 先清空 input 的值再加载：否则关闭存档回到载入界面后，再次选择同一个存档时
+	   浏览器不会触发 change 事件，导致无法重新载入（Safari 尤为明显） */
+	try{ input.value=''; }catch(e){}
+	tempFile=_beginFileLoad(file);
 }
 
 function _hasHideWarningCookie(){
@@ -225,6 +447,9 @@ function closeFileConfirm(){
 	});
 }
 function closeFile(){
+	/* 清空已选文件，保证关闭存档后重新选择同一文件也能触发 change 再次载入 */
+	var fileInput=document.getElementById('file-load');
+	if(fileInput){ try{ fileInput.value=''; }catch(e){} }
 	show('dragzone');
 	hide('the-editor');
 	hide('toolbar');
@@ -296,7 +521,7 @@ window.addEventListener('load', function(){
 					})
 					.catch(function(){
 						if(token===loadRequestToken)
-							alert('Unexpected error: can\'t download example savegame');
+							MarcDialogs.alert(typeof _==='function'? _('Unexpected error: can\'t download example savegame') : 'Unexpected error: can\'t download example savegame');
 					});
 			}else{
 				var oReq=new XMLHttpRequest();
@@ -307,13 +532,13 @@ window.addEventListener('load', function(){
 					if(this.status===200 && oReq.response) {
 						_loadSavegameFromArrayBuffer(oReq.response, filename, token);
 					}else if(token===loadRequestToken){
-						alert('Unexpected error: can\'t download example savegame');
+						MarcDialogs.alert(typeof _==='function'? _('Unexpected error: can\'t download example savegame') : 'Unexpected error: can\'t download example savegame');
 					}
 				};
 
 				oReq.onerror=function(oEvent){
 					if(token===loadRequestToken)
-						alert('Unexpected error: can\'t download example savegame');
+						MarcDialogs.alert(typeof _==='function'? _('Unexpected error: can\'t download example savegame') : 'Unexpected error: can\'t download example savegame');
 				};
 
 				oReq.send(null);

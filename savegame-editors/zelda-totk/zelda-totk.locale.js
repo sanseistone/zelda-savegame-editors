@@ -12,6 +12,12 @@ var Locale=(function(ui){
 	var _cachedLocales={};
 
 	var _troubleshootingLinkUrl=null;
+	/* 翻译文本拼入 HTML 前统一转义，避免词条里的 & < > 被当作标记解析 */
+	var _escapeHtml=function(value){
+		return String(value==null? '' : value).replace(/[&<>"']/g, function(c){
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+		});
+	};
 	/* 启动界面（标题、提示、语言选择、拖放区）的静态文案 */
 	var _applyStartup=function(){
 		/* 浏览器标签页标题随语言切换。注意 <title> 里的 &ndash; 被解码为真实 – 字符，
@@ -21,11 +27,11 @@ var Locale=(function(ui){
 
 		var h1=document.querySelector('#header-top h1');
 		if(h1)
-			h1.innerHTML=Locale._('Savegame Editor for The legend of Zelda: TOTK');
+			h1.textContent=Locale._('Savegame Editor for The legend of Zelda: TOTK');
 
 		var label=document.querySelector('#container-language label[for="select-language"]');
 		if(label)
-			label.innerHTML=Locale._('Select your language');
+			label.textContent=Locale._('Select your language');
 
 		var alert=document.getElementById('alert-troubleshooting');
 		if(alert){
@@ -33,17 +39,36 @@ var Locale=(function(ui){
 				var link=alert.querySelector('a');
 				_troubleshootingLinkUrl=link? link.href : 'https://github.com/marcrobledo/savegame-editors/wiki/TOTK-known-issues-&-FAQ';
 			}
-			alert.innerHTML='<p><strong>'+Locale._('Troubleshooting')+'</strong>: '+Locale._('Please read the')+' <a href="'+_troubleshootingLinkUrl+'" target="_blank">'+Locale._('list of known issues')+'</a>'+Locale._(' if you are having problems when loading/saving your edited savegame.')+'</p>'
-				+'<p class="alert-danger"><strong>'+Locale._('Always remember to make backups of your savegames before editing. Use this savegame editor at your own risk. By using it, you are responsible of any data lost.')+'</strong></p>';
+			alert.innerHTML='<p><strong>'+_escapeHtml(Locale._('Troubleshooting'))+'</strong>: '+_escapeHtml(Locale._('Please read the'))+' <a href="'+_escapeHtml(_troubleshootingLinkUrl)+'" target="_blank">'+_escapeHtml(Locale._('list of known issues'))+'</a>'+_escapeHtml(Locale._(' if you are having problems when loading/saving your edited savegame.'))+'</p>'
+				+'<p class="alert-danger"><strong>'+_escapeHtml(Locale._('Always remember to make backups of your savegames before editing. Use this savegame editor at your own risk. By using it, you are responsible of any data lost.'))+'</strong></p>';
 		}
 
 		var dragMessage=document.getElementById('dragzone-message');
-		if(dragMessage && typeof getSavegameAllNames==='function')
-			dragMessage.innerHTML='<button class="close" onclick="document.getElementById(\'file-load\').click()"><i class="icon disk"></i> '+Locale._('Browse')+' '+getSavegameAllNames().replace(/ or /g, ' '+Locale._('or')+' ')+'</button> '+Locale._('or drop it here');
+		if(dragMessage && typeof getSavegameAllNames==='function'){
+			dragMessage.textContent='';
+			var browseButton=document.createElement('button');
+			browseButton.className='close';
+			browseButton.addEventListener('click', function(){
+				var fileInput=document.getElementById('file-load');
+				if(fileInput)
+					fileInput.click();
+			}, false);
+			var diskIcon=document.createElement('i');
+			diskIcon.className='icon disk';
+			browseButton.appendChild(diskIcon);
+			browseButton.appendChild(document.createTextNode(' '+Locale._('Browse')+' '+getSavegameAllNames().replace(/ or /g, ' '+Locale._('or')+' ')));
+			dragMessage.appendChild(browseButton);
+			dragMessage.appendChild(document.createTextNode(' '+Locale._('or drop it here')));
+		}
 
 		var demoMessage=document.getElementById('demo');
-		if(demoMessage)
-			demoMessage.innerHTML=Locale._('Do you want to try it out?')+' <u>'+Locale._('Try an example savegame')+'</u>';
+		if(demoMessage){
+			demoMessage.textContent='';
+			demoMessage.appendChild(document.createTextNode(Locale._('Do you want to try it out?')+' '));
+			var demoUnderline=document.createElement('u');
+			demoUnderline.textContent=Locale._('Try an example savegame');
+			demoMessage.appendChild(demoUnderline);
+		}
 	};
 
 	var _setSelectLanguageStatus=function(status){
@@ -99,7 +124,7 @@ var Locale=(function(ui){
 		
 		document.querySelectorAll('*[data-translate]')
 			.forEach(function(elem){
-				elem.innerHTML=Locale._(elem.getAttribute('data-translate'));
+				elem.textContent=Locale._(elem.getAttribute('data-translate'));
 			});
 
 		_applyStartup();
@@ -142,7 +167,7 @@ var Locale=(function(ui){
 					ui.toast('Unexpected error: can\'t download locale file', 'locale');
 					_setSelectLanguageStatus(true);
 				}
-				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026123002';
+				script.src='./locale/zelda-totk.locale.'+langCodeAll+'.js?v=2026123104';
 				document.head.appendChild(script);
 			}
 		},
